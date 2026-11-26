@@ -358,6 +358,23 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
 
+/* ---------- Перетягування і анімації ---------- */
+.my-hand .card { touch-action: none; cursor: grab; }
+.card.dragging { box-shadow: 0 14px 24px rgba(15, 8, 40, .55), 0 3px 0 var(--ink); cursor: grabbing; transition: none; }
+.my-hand .card.nope { visibility: visible !important; opacity: .35; }
+.pair.drop-ok .card:first-child { box-shadow: 0 0 0 4px var(--sun), 0 3px 0 var(--ink); animation: wiggle 1s ease-in-out infinite; }
+.pair.drop-hover .card:first-child { box-shadow: 0 0 0 5px var(--mint), 0 3px 0 var(--ink); transform: scale(1.12); animation: none; }
+@keyframes wiggle { 0%, 100% { rotate: 0deg; } 25% { rotate: -3deg; } 75% { rotate: 3deg; } }
+.felt.drop-zone { outline: 3px dashed var(--sun); outline-offset: 4px; }
+.felt.drop-hover { outline-color: var(--mint); background-color: #24906B; }
+.dots .ln.draw { stroke-dasharray: 60; stroke-dashoffset: 60; animation: dash .32s ease-out forwards; }
+@keyframes dash { to { stroke-dashoffset: 0; } }
+.sea .w.splash::before { content: ''; position: absolute; inset: 15%; border-radius: 50%; border: 2px solid var(--cream); animation: splash .6s ease-out forwards; }
+@keyframes splash { from { transform: scale(.2); opacity: 1; } to { transform: scale(1.6); opacity: 0; } }
+.btn.go { animation: none; }
+.actions .btn.go { animation: nudgeBtn 2.4s ease-in-out infinite; }
+@keyframes nudgeBtn { 0%, 80%, 100% { transform: none; } 88% { transform: translateY(-3px); } 94% { transform: translateY(1px); } }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition: none !important; }
 }

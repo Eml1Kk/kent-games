@@ -122,7 +122,7 @@
     if (S.room) send({ t: 'leave' });
     S = { ...S, screen: 'home', room: null, g: null, me: -1 };
     ui = { sel: null, promo: null, resignArm: 0, joinCode: '' };
-    setUrl(null);
+    setUrl(null); lastRoomId = null;
     render();
   }
   if (tg) tg.BackButton.onClick(() => (ui.promo ? (ui.promo = null, render()) : goHome()));
@@ -246,6 +246,8 @@
     const game = S.room.game;
     const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku };
     const st = status();
+    const sameRoom = lastRoomId === S.room.id;
+    const before = !reduced && sameRoom ? { cards: snapAttr('data-fid'), pieces: snapAttr('data-pk') } : null;
     $app.innerHTML = `
       ${topBar()}
       ${versus()}
@@ -255,6 +257,79 @@
       ${isOver() ? resultBox() : actionsBox()}
       ${ui.promo ? promoBox() : ''}`;
     if (game === 'durak') fitHand();
+    if (!sameRoom && !reduced) $app.querySelectorAll('.versus, .status, .tray, .felt, .c4, .bs-grids, .ttt, .my-hand, .actions').forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 50, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+    lastRoomId = S.room.id;
+    if (before) {
+      if (game === 'durak') animateDurak(before.cards);
+      if (game === 'chess' || game === 'checkers') animatePieces(before.pieces);
+      if (st.mine && prev.g && prev.g.turn !== S.g.turn) $app.querySelector('.status h3')?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.08)' }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' });
+    }
+  }
+
+  // ---------- Анімації (FLIP) ----------
+  let lastRoomId = null;
+  const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  function snapAttr(attr) {
+    const m = new Map();
+    $app.querySelectorAll(`[${attr}]`).forEach(el => m.set(el.getAttribute(attr), { r: el.getBoundingClientRect(), html: el.outerHTML, tf: getComputedStyle(el).transform }));
+    return m;
+  }
+  const mid = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const baseTf = el => { const t = getComputedStyle(el).transform; return t && t !== 'none' ? t : ''; };
+  function flyFrom(el, fromRect, opts = {}) {
+    const r = el.getBoundingClientRect(), a = mid(fromRect), b = mid(r);
+    const dx = a.x - b.x, dy = a.y - b.y;
+    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
+    const s = fromRect.width && r.width ? fromRect.width / r.width : 1, base = baseTf(el);
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(${opts.rot || 0}deg) ${base}` }, { transform: base || 'none' }],
+      { duration: opts.dur || 380, delay: opts.delay || 0, easing: EASE, fill: 'backwards' });
+  }
+  function ghost(html, fromRect, toPoint, opts = {}) {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = html;
+    const g = wrap.firstElementChild;
+    Object.assign(g.style, { position: 'fixed', left: fromRect.left + 'px', top: fromRect.top + 'px', width: fromRect.width + 'px', height: fromRect.height + 'px', margin: 0, zIndex: 45, pointerEvents: 'none', transform: 'none' });
+    g.style.setProperty('--w', fromRect.width + 'px');
+    document.body.appendChild(g);
+    const a = mid(fromRect), dx = toPoint ? toPoint.x - a.x : 0, dy = toPoint ? toPoint.y - a.y : 0;
+    const anim = g.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) rotate(${opts.rot || 0}deg) scale(${opts.scale ?? 0.7})`, opacity: opts.fade ? 0 : 1 }],
+      { duration: opts.dur || 450, delay: opts.delay || 0, easing: opts.ease || 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+    anim.onfinish = () => g.remove();
+  }
+  function animateDurak(before) {
+    const g = S.g;
+    const deck = $app.querySelector('.deck'), oppHand = $app.querySelector('.opp-hand');
+    const deckR = deck && deck.getBoundingClientRect(), oppR = oppHand && oppHand.getBoundingClientRect();
+    const drop = ui.dropFrom || {}; ui.dropFrom = null;
+    let deal = 0;
+    $app.querySelectorAll('[data-fid]').forEach(el => {
+      const id = el.dataset.fid, old = drop[id] || (before.get(id) && before.get(id).r);
+      if (old) return flyFrom(el, old, { dur: drop[id] ? 260 : 420 });
+      if (el.closest('.my-hand') && deckR) return flyFrom(el, deckR, { delay: 90 * deal++, rot: -20, dur: 460 });
+      if (el.closest('.pairs') && oppR) return flyFrom(el, oppR, { rot: 14, dur: 420 });
+    });
+    // карти, що зникли зі столу: бито — летять вбік, «беру» суперником — до нього в руку
+    const now = new Set([...$app.querySelectorAll('[data-fid]')].map(e => e.dataset.fid));
+    let i = 0;
+    for (const [id, v] of before) {
+      if (now.has(id)) continue;
+      const takerIsOpp = g.log === 'take' && g.attacker === S.me;
+      const to = takerIsOpp && oppR ? mid(oppR) : { x: innerWidth + 80, y: v.r.top - 40 };
+      ghost(v.html, v.r, to, { rot: takerIsOpp ? -10 : 40, delay: 40 * i++, scale: takerIsOpp ? 0.6 : 0.9 });
+    }
+  }
+  function animatePieces(before) {
+    const g = S.g;
+    if (!g.last || (prev.g && JSON.stringify(prev.g.last) === JSON.stringify(g.last))) return;
+    const key = x => (Array.isArray(x) ? x.join(',') : x);
+    const from = key(g.last.from), to = key(g.last.to);
+    const el = $app.querySelector(`[data-pk="${to}"]`), old = before.get(from);
+    if (el && old) flyFrom(el, old.r, { dur: 300 });
+    const now = new Set([...$app.querySelectorAll('[data-pk]')].map(e => e.dataset.pk));
+    for (const [k, v] of before) {
+      if (k === from || now.has(k)) continue;
+      ghost(v.html, v.r, null, { scale: 0.2, fade: true, dur: 380, delay: 180, ease: 'ease-in' }); // збита фігура
+    }
   }
 
   // ---------- Статус ----------
@@ -374,7 +449,7 @@
       const cls = ['sq', (br + bc) % 2 ? 'dark' : '', g.last && (g.last.from === sq || g.last.to === sq) ? 'last' : '', ui.sel === sq ? 'sel' : '',
         targets.includes(sq) ? 'target' : '', targets.includes(sq) && p ? 'occupied' : '', g.check && p === turnColor + 'k' ? 'check' : ''].join(' ');
       const coord = (r === 7 ? `<span class="coord f">${FILES[bc]}</span>` : '') + (c === 0 ? `<span class="coord r">${8 - br}</span>` : '');
-      html += `<button class="${cls}" data-act="chess" data-sq="${sq}" aria-label="${sq}">${p ? `<span class="piece ${p[0]}">${GLYPH[p[1]]}${VS}</span>` : ''}${coord}</button>`;
+      html += `<button class="${cls}" data-act="chess" data-sq="${sq}" aria-label="${sq}">${p ? `<span class="piece ${p[0]}" data-pk="${sq}">${GLYPH[p[1]]}${VS}</span>` : ''}${coord}</button>`;
     }
     return `<div class="tray chess"><div class="board">${html}</div></div>
       <p class="moves">${g.history.length ? 'Останні ходи: ' + esc(g.history.join(' ')) : ''}</p>`;
@@ -414,7 +489,7 @@
       const br = flip ? 7 - r : r, bc = flip ? 7 - c : c;
       const k = br + ',' + bc, p = g.b[br][bc], dark = (br + bc) % 2 === 1;
       const cls = ['sq', dark ? 'dark' : '', g.last && (eq(g.last.from, k) || eq(g.last.to, k)) ? 'last' : '', ui.sel === k ? 'sel' : '', targets.includes(k) ? 'target' : ''].join(' ');
-      const pc = p ? `<span class="chk ${p.c === 0 ? 'w' : 'b'} ${p.k ? 'k' : ''} ${taken.has(k) ? 'taken' : ''} ${mustCap && g.moves[k] && !ui.sel ? 'can' : ''}"></span>` : '';
+      const pc = p ? `<span data-pk="${k}" class="chk ${p.c === 0 ? 'w' : 'b'} ${p.k ? 'k' : ''} ${taken.has(k) ? 'taken' : ''} ${mustCap && g.moves[k] && !ui.sel ? 'can' : ''}"></span>` : '';
       html += dark ? `<button class="${cls}" data-act="chk" data-k="${k}" aria-label="поле ${k}">${pc}</button>` : `<div class="${cls}"></div>`;
     }
     return `<div class="tray checkers"><div class="board">${html}</div></div>`;
@@ -503,7 +578,7 @@
     const line = (k, r, c, x1, y1, x2, y2) => {
       const v = (k === 'h' ? g.h : g.v)[r][c];
       const hit = v === null && mine ? `<line class="hit" data-act="dot" data-k="${k}" data-r="${r}" data-c="${c}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"/>` : '';
-      return `${hit}<line class="ln ${v !== null ? 'p' + v : ''} ${lastK === k + r + ',' + c ? 'lastln' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pointer-events="none"/>`;
+      return `${hit}<line class="ln ${v !== null ? 'p' + v : ''} ${lastK === k + r + ',' + c ? 'lastln' + (prev.g && fresh(prev.g.last, g.last) ? ' draw' : '') : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" pointer-events="none"/>`;
     };
     for (let r = 0; r <= N; r++) for (let c = 0; c < N; c++) { const [x1, y1] = P(r, c), [x2, y2] = P(r, c + 1); lines += line('h', r, c, x1, y1, x2, y2); }
     for (let r = 0; r < N; r++) for (let c = 0; c <= N; c++) { const [x1, y1] = P(r, c), [x2, y2] = P(r + 1, c); lines += line('v', r, c, x1, y1, x2, y2); }
@@ -552,7 +627,8 @@
       for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
         const k = r + ',' + c, shot = g.incoming[r][c];
         const last = g.last && g.last.seat !== me && g.last.r === r && g.last.c === c;
-        const cls = ['w', shipSet.has(k) ? 'ship' : '', shot === 1 ? 'miss' : shot === 2 ? 'hit' : shot === 3 ? 'sunk' : '', last ? 'lastshot' : ''].join(' ');
+        const was = prev.g && prev.g.incoming ? prev.g.incoming[r][c] : shot;
+        const cls = ['w', shipSet.has(k) ? 'ship' : '', shot === 1 ? 'miss' : shot === 2 ? 'hit' : shot === 3 ? 'sunk' : '', last ? 'lastshot' : '', last && shot >= 2 && was < 2 ? 'fresh-hit' : '', last && shot === 1 && was === 0 ? 'splash' : ''].join(' ');
         h += `<span class="${cls}"></span>`;
       }
       return sea(h, { mini, label: 'Твоє море' });
@@ -567,7 +643,8 @@
       const s = g.myShots[r][c];
       const last = g.last && g.last.seat === me && g.last.r === r && g.last.c === c;
       const newHit = last && s >= 2 && prev.g && prev.g.myShots && prev.g.myShots[r][c] < 2;
-      const cls = ['w', s === 0 ? 'free' : '', s === 1 ? 'miss' : s === 2 ? 'hit' : s === 3 ? 'sunk' : '', s === 0 && oppShips.has(r + ',' + c) ? 'ship' : '', last ? 'lastshot' : '', newHit ? 'fresh-hit' : ''].join(' ');
+      const newMiss = last && s === 1 && prev.g && prev.g.myShots && prev.g.myShots[r][c] === 0;
+      const cls = ['w', s === 0 ? 'free' : '', s === 1 ? 'miss' : s === 2 ? 'hit' : s === 3 ? 'sunk' : '', s === 0 && oppShips.has(r + ',' + c) ? 'ship' : '', last ? 'lastshot' : '', newHit ? 'fresh-hit' : '', newMiss ? 'splash' : ''].join(' ');
       h += s === 0 && canShoot ? `<button class="${cls}" data-act="fire" data-r="${r}" data-c="${c}" aria-label="${'АБВГДЕЖЗИК'[c]}${r + 1}"></button>` : `<span class="${cls}"></span>`;
     }
     return `<div class="bs-grids">
@@ -633,21 +710,19 @@
   function renderDurak() {
     const g = S.g;
     const backs = Array.from({ length: Math.min(g.opp, 12) }, () => '<span class="card back"></span>').join('');
-    const prevLen = prev.g ? prev.g.table.length : 0;
-    const prevDef = prev.g ? prev.g.table.map(p => p.d) : [];
     const selTargets = ui.sel ? g.table.map((p, i) => (!p.d && beats(ui.sel, p.a) ? i : -1)).filter(i => i >= 0) : [];
     const pairs = g.table.length ? g.table.map((p, i) => `
-      <div class="pair ${i >= prevLen || (p.d && !prevDef[i]) ? 'fresh' : ''} ${selTargets.includes(i) ? 'target-ok' : ''}" data-act="dk-target" data-i="${i}">
-        ${cardHtml(p.a, '', `data-act="dk-target" data-i="${i}" tabindex="${selTargets.includes(i) ? 0 : -1}"`)}
-        ${p.d ? cardHtml(p.d, 'def', 'tabindex="-1"') : ''}
+      <div class="pair ${selTargets.includes(i) ? 'target-ok' : ''}" data-act="dk-target" data-i="${i}">
+        ${cardHtml(p.a, '', `data-fid="${p.a}" data-act="dk-target" data-i="${i}" tabindex="${selTargets.includes(i) ? 0 : -1}"`)}
+        ${p.d ? cardHtml(p.d, 'def', `data-fid="${p.d}" tabindex="-1"`) : ''}
       </div>`).join('') : `<span class="empty-table">${g.attacker === S.me && !isOver() ? 'Ходи!' : 'Стіл чистий'}</span>`;
     const deck = g.deck
-      ? `${g.trumpCard ? cardHtml(g.trumpCard, 'trump', 'tabindex="-1"') : ''}${g.deck > 1 ? '<span class="card back"></span>' : ''}<span class="count">${g.deck} в колоді</span>`
+      ? `${g.trumpCard ? cardHtml(g.trumpCard, 'trump', `data-fid="${g.trumpCard}" tabindex="-1"`) : ''}${g.deck > 1 ? '<span class="card back"></span>' : ''}<span class="count">${g.deck} в колоді</span>`
       : `<div class="suit-only" style="color:${g.trump === 'H' || g.trump === 'D' ? '#FF5B4F' : 'var(--cream)'}" aria-label="Козир">${SU[g.trump]}${VS}</div><span class="count" style="top:86px">козир</span>`;
     const canAct = g.hand.some(durakPlayable);
     const hand = g.hand.map(c => {
       const ok = durakPlayable(c);
-      return cardHtml(c, `${ok ? 'playable' : canAct ? 'dim' : ''} ${ui.sel === c ? 'sel' : ''}`, `data-act="dk-card" data-c="${c}"`);
+      return cardHtml(c, `${ok ? 'playable' : canAct ? 'dim' : ''} ${ui.sel === c ? 'sel' : ''}`, `data-fid="${c}" data-act="dk-card" data-c="${c}"`);
     }).join('');
     return `<div class="felt">
       <div class="opp-hand" aria-label="Карт у суперника: ${g.opp}">${backs}</div>
@@ -671,11 +746,81 @@
     }
     if (g.attacker === S.me) { send({ t: 'move', a: { type: 'attack', card: c } }); haptic('impactOccurred', 'light'); ui.sel = null; return; }
     const targets = g.table.map((p, i) => (!p.d && beats(c, p.a) ? i : -1)).filter(i => i >= 0);
-    if (targets.length === 1) { send({ t: 'move', a: { type: 'defend', card: c, target: targets[0] } }); haptic('impactOccurred', 'light'); ui.sel = null; return; }
+    if (targets.length === 1 && g.table.filter(p => !p.d).length === 1) { send({ t: 'move', a: { type: 'defend', card: c, target: targets[0] } }); haptic('impactOccurred', 'light'); ui.sel = null; return; }
     ui.sel = ui.sel === c ? null : c;
-    if (ui.sel) toast('Тепер тицяй карту на столі, яку б’єш');
+    if (ui.sel) toast('Тицяй карту на столі, яку б’єш, або просто перетягни');
     render();
   }
+
+  // ---------- Перетягування карт у дураку ----------
+  let drag = null, suppressClick = 0;
+  function dropTargets(c) {
+    const g = S.g;
+    if (g.attacker === S.me) return durakPlayable(c) ? { attack: true, pairs: [] } : { attack: false, pairs: [] };
+    if (g.phase !== 'attack') return { attack: false, pairs: [] };
+    return { attack: false, pairs: g.table.map((p, i) => (!p.d && beats(c, p.a) ? i : -1)).filter(i => i >= 0) };
+  }
+  $app.addEventListener('pointerdown', e => {
+    const card = e.target.closest('.my-hand .card');
+    if (!card || !S.room || S.room.game !== 'durak' || isOver() || e.button > 0) return;
+    drag = { card, c: card.dataset.c, x0: e.clientX, y0: e.clientY, id: e.pointerId, moved: false };
+  });
+  function startDrag(e) {
+    const r = drag.card.getBoundingClientRect();
+    const gh = drag.card.cloneNode(true);
+    gh.classList.remove('playable', 'sel', 'dim');
+    gh.classList.add('dragging');
+    Object.assign(gh.style, { position: 'fixed', left: 0, top: 0, width: r.width + 'px', height: r.height + 'px', margin: 0, zIndex: 50, pointerEvents: 'none' });
+    gh.style.setProperty('--w', r.width + 'px');
+    document.body.appendChild(gh);
+    drag.ghost = gh; drag.offX = drag.x0 - r.left; drag.offY = drag.y0 - r.top; drag.rect = r;
+    drag.card.style.visibility = 'hidden';
+    drag.t = dropTargets(drag.c);
+    const felt = $app.querySelector('.felt');
+    if (drag.t.attack && felt) felt.classList.add('drop-zone');
+    drag.t.pairs.forEach(i => $app.querySelector(`.pair[data-i="${i}"]`)?.classList.add('drop-ok'));
+    if (!drag.t.attack && !drag.t.pairs.length) drag.card.classList.add('nope');
+    drag.moved = true;
+    haptic('selectionChanged');
+  }
+  function dropAt(x, y, d = drag) {
+    const el = document.elementFromPoint(x, y);
+    const pair = el && el.closest('.pair');
+    if (pair && d.t.pairs.includes(+pair.dataset.i)) return { type: 'defend', target: +pair.dataset.i, el: pair };
+    if (d.t.attack && el && el.closest('.felt')) return { type: 'attack', el: $app.querySelector('.felt') };
+    return { el: pair || (el && el.closest('.felt')) };
+  }
+  addEventListener('pointermove', e => {
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+    if (!drag.moved) { if (Math.hypot(dx, dy) < 8) return; startDrag(e); }
+    const rot = Math.max(-14, Math.min(14, dx / 14));
+    drag.ghost.style.transform = `translate(${e.clientX - drag.offX}px, ${e.clientY - drag.offY}px) rotate(${rot}deg) scale(1.1)`;
+    const hit = dropAt(e.clientX, e.clientY);
+    $app.querySelectorAll('.drop-hover').forEach(x => x.classList.remove('drop-hover'));
+    if (hit.type) { hit.el.classList.add('drop-hover'); if (drag.hover !== hit.el) haptic('selectionChanged'); drag.hover = hit.el; } else drag.hover = null;
+  }, { passive: true });
+  function endDrag(e, cancel) {
+    if (!drag || (e && e.pointerId !== drag.id)) return;
+    const d = drag; drag = null;
+    if (!d.moved) return;
+    suppressClick = Date.now();
+    $app.querySelectorAll('.drop-hover, .drop-ok, .drop-zone, .nope').forEach(x => x.classList.remove('drop-hover', 'drop-ok', 'drop-zone', 'nope'));
+    const hit = cancel ? {} : dropAt(e.clientX, e.clientY, d);
+    const gr = d.ghost.getBoundingClientRect();
+    if (hit.type) {
+      ui.dropFrom = { [d.c]: gr }; ui.sel = null;
+      d.ghost.remove();
+      mv(hit.type === 'attack' ? { type: 'attack', card: d.c } : { type: 'defend', card: d.c, target: hit.target }, 'medium');
+      return;
+    }
+    if (hit.el && hit.el.classList.contains('pair')) toast('Ця карта її не б’є');
+    else if (hit.el && S.g.attacker === S.me && !d.t.attack) toast('Цю карту зараз не можна підкинути');
+    const back = d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: `translate(${d.rect.left}px, ${d.rect.top}px)` }], { duration: 260, easing: EASE, fill: 'forwards' });
+    back.onfinish = () => { d.ghost.remove(); d.card.style.visibility = ''; };
+  }
+  addEventListener('pointerup', e => endDrag(e, false));
+  addEventListener('pointercancel', e => endDrag(e, true));
 
   // ---------- Події ----------
   const mv = (a, h = 'light') => { send({ t: 'move', a }); haptic('impactOccurred', h); };
@@ -699,7 +844,7 @@
       case 'rps': if (!S.g.mine && !isOver()) mv({ pick: d.p }, 'medium'); break;
       case 'fire': if (myTurn()) mv({ type: 'fire', r: +d.r, c: +d.c }, 'medium'); break;
       case 'bs': mv({ type: d.type }); break;
-      case 'dk-card': clickDurakCard(d.c); break;
+      case 'dk-card': if (Date.now() - suppressClick > 400) clickDurakCard(d.c); break;
       case 'dk-target': if (ui.sel) { mv({ type: 'defend', card: ui.sel, target: +d.i }); ui.sel = null; } break;
       case 'dk': mv({ type: d.type }, 'medium'); break;
       case 'resign':
