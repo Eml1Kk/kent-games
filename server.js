@@ -5,6 +5,7 @@ const crypto = require('crypto');
 const express = require('express');
 const { WebSocketServer } = require('ws');
 
+const AI = require('./bots');
 const GAMES = {
   ttt: require('./game-ttt'),
   checkers: require('./game-checkers'),
@@ -68,6 +69,7 @@ function sockets(room) {
 
 function online(room, seat) {
   const s = room.seats[seat];
+  if (s && s.bot) return true;
   return !!s && sockets(room).some(ws => ws.pid === s.pid);
 }
 
@@ -87,12 +89,51 @@ function broadcast(room) {
       t: 'state',
       room: {
         id: room.id, game: room.game, me, invite: inviteLink(room.id),
-        players: room.seats.map((s, i) => s ? { name: s.name, photo: s.photo, online: online(room, i) } : null),
+        players: room.seats.map((s, i) => s ? { name: s.name, photo: s.photo, online: online(room, i), bot: !!s.bot } : null),
         scores: room.scores, rematch: room.rematch, drawOffer: room.drawOffer, end: room.end,
       },
       g: GAMES[room.game].view(room.state, me),
     }));
   }
+  scheduleBot(room);
+}
+
+// ---------- Бот-суперник ----------
+const isOver = room => room.state.winner !== null && room.state.winner !== undefined;
+function doRematch(room, seat) {
+  room.rematch[seat] = true;
+  if (room.rematch[0] && room.rematch[1]) {
+    room.starter = 1 - room.starter;
+    room.state = GAMES[room.game].create(room.starter);
+    room.rematch = [false, false];
+    room.end = null; room.scored = false; room.drawOffer = null;
+  }
+}
+function scheduleBot(room) {
+  const bs = room.seats.findIndex(s => s && s.bot);
+  if (bs < 0 || room.botTimer) return;
+  const G = GAMES[room.game];
+  let act = null;
+  if (isOver(room)) { if (room.rematch[1 - bs] && !room.rematch[bs]) act = () => doRematch(room, bs); }
+  else if (room.drawOffer === 1 - bs) act = () => { room.drawOffer = null; }; // бот від нічиєї відмовляється
+  else if (AI.needsAct(room.game, room.state, bs, G)) act = () => {
+    let a = null;
+    try { a = AI.decide(room.game, room.state, bs, G); } catch (e) { console.error('bot', e); }
+    let e = a ? G.move(room.state, bs, a) : 'no move';
+    if (e) { const f = AI.fallback(room.game, room.state, bs, G); e = f ? G.move(room.state, bs, f) : e; }
+    if (e) { console.error('Бот не зміг сходити:', room.game, e); room.state.winner = 1 - bs; room.end = { by: 'resign', seat: bs }; }
+    if (isOver(room)) room.end ||= { by: 'game' };
+    finishIfOver(room);
+  };
+  if (!act) return;
+  const quick = room.game === 'rps' || (room.game === 'battleship' && room.state.phase === 'setup');
+  const delay = quick ? 900 + Math.random() * 600 : room.game === 'durak' ? 650 + Math.random() * 500 : 450 + Math.random() * 500;
+  room.botTimer = setTimeout(() => {
+    room.botTimer = null;
+    if (!rooms.has(room.id)) return;
+    act();
+    broadcast(room);
+  }, delay);
 }
 
 const err = (ws, text) => ws.send(JSON.stringify({ t: 'error', text }));
@@ -113,6 +154,7 @@ function handle(ws, msg) {
     if (!GAMES[msg.game]) return err(ws, 'Такої гри нема');
     const room = createRoom(msg.game);
     room.seats[0] = { pid: ws.pid, name: ws.name, photo: ws.photo };
+    if (msg.vsBot) room.seats[1] = { pid: 'bot', name: 'Бот', photo: null, bot: true };
     ws.roomId = room.id;
     return broadcast(room);
   }
@@ -167,13 +209,7 @@ function handle(ws, msg) {
     }
     case 'rematch': {
       if (!over) return;
-      room.rematch[seat] = true;
-      if (room.rematch[0] && room.rematch[1]) {
-        room.starter = 1 - room.starter;
-        room.state = GAMES[room.game].create(room.starter);
-        room.rematch = [false, false];
-        room.end = null; room.scored = false; room.drawOffer = null;
-      }
+      doRematch(room, seat);
       return broadcast(room);
     }
     case 'leave': {

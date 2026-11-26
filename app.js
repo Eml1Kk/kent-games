@@ -52,7 +52,7 @@
 
   // ---------- Стан ----------
   let S = { screen: 'home', room: null, g: null, me: -1, name: tg ? (tg.initDataUnsafe.user?.first_name || '') : guestName };
-  let ui = { sel: null, promo: null, resignArm: 0, joinCode: '' };
+  let ui = { sel: null, promo: null, resignArm: 0, joinCode: '', mode: store.get('kent.mode') || 'friend' };
   let prev = { g: null };
   let firstHome = true;
   let pendingRoom = (tg && tg.initDataUnsafe.start_param) || new URLSearchParams(location.search).get('room') || null;
@@ -81,6 +81,7 @@
       const same = before && S.room && S.room.id === m.room.id && S.room.game === m.room.game;
       const wasMyTurn = same && before.turn === S.me;
       prev.g = same ? before : null;
+      if (same && S.room.drawOffer === S.me && m.room.drawOffer === null && !m.room.end) toast(`${(m.room.players[1 - S.me] || {}).name || 'Суперник'} відмовився від нічиєї`);
       S.room = m.room; S.g = m.g; S.me = m.room.me; S.screen = 'room';
       pendingRoom = null;
       if (!prev.g || prev.g.winner !== S.g.winner) ui.sel = null;
@@ -121,7 +122,7 @@
   function goHome() {
     if (S.room) send({ t: 'leave' });
     S = { ...S, screen: 'home', room: null, g: null, me: -1 };
-    ui = { sel: null, promo: null, resignArm: 0, joinCode: '' };
+    ui = { sel: null, promo: null, resignArm: 0, joinCode: '', mode: ui.mode };
     setUrl(null); lastRoomId = null;
     render();
   }
@@ -166,21 +167,25 @@
     $app.innerHTML = `
       <section class="hero">
         <h1>Пограємо?</h1>
-        <p>${S.name ? `<b>${esc(S.name)}</b>, обирай гру.` : 'Обирай гру.'} Створиш кімнату, кинеш кенту посилання — і погнали.</p>
+        <p>${S.name ? `<b>${esc(S.name)}</b>, обирай гру.` : 'Обирай гру.'} ${ui.mode === 'bot' ? 'Бот уже чекає — тицяй гру і граєш.' : 'Створиш кімнату, кинеш кенту посилання — і погнали.'}</p>
       </section>
+      <div class="mode" role="radiogroup" aria-label="З ким граємо">
+        <button role="radio" aria-checked="${ui.mode !== 'bot'}" class="${ui.mode !== 'bot' ? 'on' : ''}" data-act="mode" data-m="friend"><span class="mi">👥</span>З кентом</button>
+        <button role="radio" aria-checked="${ui.mode === 'bot'}" class="${ui.mode === 'bot' ? 'on' : ''}" data-act="mode" data-m="bot"><span class="mi">🤖</span>З ботом</button>
+      </div>
       <ul class="games">
         ${Object.entries(GAMES).map(([k, g], i) => `
           <li class="${g.wide ? 'wide' : ''}" style="--i:${i}"><button class="tile" style="--tc:${g.color}" data-act="create" data-game="${k}">
             ${g.art}<span class="tname">${g.name}</span><span class="tdesc">${g.desc}</span>
           </button></li>`).join('')}
       </ul>
-      <form class="join" data-form="join">
+      ${ui.mode === 'bot' ? '' : `<form class="join" data-form="join">
         <label for="code">Кент уже створив кімнату? Введи код</label>
         <div class="row">
           <input id="code" name="code" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" value="${esc(ui.joinCode)}" placeholder="K7F2QX">
           <button class="btn" type="submit">Зайти</button>
         </div>
-      </form>`;
+      </form>`}`;
   }
 
   const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
@@ -226,7 +231,7 @@
 
   function avatar(p, seat) {
     const sw = swatch(seat);
-    const inner = p && p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((p?.name || '?').trim()[0] || '?').toUpperCase();
+    const inner = p && p.bot ? '<span class="bot-ico">🤖</span>' : p && p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((p?.name || '?').trim()[0] || '?').toUpperCase();
     return `<span class="ava" style="background:${seat === S.me ? 'var(--sun)' : 'var(--lilac)'}">${inner}${sw ? `<span class="sw" style="background:${sw}"></span>` : ''}</span>`;
   }
 
@@ -338,7 +343,7 @@
     const o = opp(), n = esc(oppName()), g = S.g, game = S.room.game;
     if (o && !o.online) return { title: `${n} вийшов`, hint: 'Як повернеться — продовжите з того ж місця.' };
     const mine = myTurn();
-    const T = mine ? { title: 'Твій хід', mine: true } : { title: `Ходить ${n}` };
+    const T = mine ? { title: 'Твій хід', mine: true } : { title: o && o.bot ? 'Бот думає…' : `Ходить ${n}` };
     switch (game) {
       case 'durak': return durakStatus();
       case 'checkers':
@@ -829,7 +834,8 @@
     if (!el || !$app.contains(el)) return;
     const d = el.dataset;
     switch (d.act) {
-      case 'create': send({ t: 'create', game: d.game }); haptic('impactOccurred', 'medium'); break;
+      case 'create': send({ t: 'create', game: d.game, vsBot: ui.mode === 'bot' }); haptic('impactOccurred', 'medium'); break;
+      case 'mode': ui.mode = d.m; store.set('kent.mode', d.m); haptic('selectionChanged'); render(); break;
       case 'home': goHome(); break;
       case 'share': share(); break;
       case 'copy': copy(S.room.invite); break;

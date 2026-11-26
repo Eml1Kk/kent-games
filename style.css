@@ -358,6 +358,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 #toast.on { opacity: 1; transform: translate(-50%, 0); }
 #confetti { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 40; }
 
+/* ---------- Режим: з кентом / з ботом ---------- */
+.mode { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; margin: 0 0 18px; background: var(--panel); border: 3px solid var(--ink); border-radius: 18px; box-shadow: 0 4px 0 var(--ink); }
+.mode button { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; border-radius: 12px; font: 700 14px/1 var(--display); color: var(--cream-2); transition: background .2s, color .2s, transform .15s var(--pop); }
+.mode button .mi { font-size: 20px; }
+.mode button.on { background: var(--sun); color: var(--ink); box-shadow: inset 0 -3px 0 rgba(15, 8, 40, .25); }
+.mode button:active { transform: scale(.96); }
+.bot-ico { font-size: 19px; line-height: 1; }
+
 /* ---------- Перетягування і анімації ---------- */
 .my-hand .card { touch-action: none; cursor: grab; }
 .card.dragging { box-shadow: 0 14px 24px rgba(15, 8, 40, .55), 0 3px 0 var(--ink); cursor: grabbing; transition: none; }

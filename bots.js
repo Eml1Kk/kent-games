@@ -1,0 +1,351 @@
+// Бот-суперник для всіх ігор. Сидить на місці 1 (seat), ходи вираховує на сервері.
+const { Chess } = require('chess.js');
+
+const clone = o => JSON.parse(JSON.stringify(o));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const over = s => s.winner !== null && s.winner !== undefined;
+
+// ---------- Чи бот зараз має ходити ----------
+function needsAct(game, s, seat, G) {
+  if (over(s)) return false;
+  switch (game) {
+    case 'rps': return !s.picks[seat];
+    case 'battleship': return s.phase === 'setup' ? !s.ready[seat] : s.turn === seat;
+    case 'dots': return s.turn === seat;
+    case 'durak': {
+      const att = s.attacker === seat, open = s.table.some(p => !p.d);
+      if (att) return s.phase === 'taking' || !s.table.length || !open;
+      return s.phase === 'attack' && open;
+    }
+    default: return G.view(s, seat).turn === seat;
+  }
+}
+
+// ---------- Хрестики-нолики: повний мінімакс ----------
+const LINES = [[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+function tttWin(b) { for (const l of LINES) if (b[l[0]] !== null && b[l[0]] === b[l[1]] && b[l[1]] === b[l[2]]) return b[l[0]]; return null; }
+function tttMM(b, me, turn) {
+  const w = tttWin(b);
+  if (w !== null) return { score: w === me ? 10 : -10 };
+  const free = b.map((v, i) => (v === null ? i : -1)).filter(i => i >= 0);
+  if (!free.length) return { score: 0 };
+  let best = null;
+  for (const i of free) {
+    b[i] = turn;
+    const r = tttMM(b, me, 1 - turn);
+    b[i] = null;
+    const sc = r.score * 0.9;
+    if (!best || (turn === me ? sc > best.score : sc < best.score)) best = { score: sc, cell: i };
+  }
+  return best;
+}
+function ttt(s, seat) {
+  if (s.board.every(v => v === null)) return { cell: pick([0, 2, 4, 6, 8]) };
+  return { cell: tttMM(s.board.slice(), seat, seat).cell };
+}
+
+// ---------- Узагальнений негамакс на клонах стану ----------
+function negamax(G, s, seat, depth, alpha, beta, movesOf, evalFn) {
+  if (over(s)) return s.winner === 'draw' ? 0 : (s.winner === seat ? 1e6 + depth : -1e6 - depth);
+  if (depth === 0) return evalFn(s, seat);
+  const moves = movesOf(s);
+  if (!moves.length) return evalFn(s, seat);
+  const curSeat = G.view(s, seat).turn;
+  const maximizing = curSeat === seat;
+  let best = maximizing ? -Infinity : Infinity;
+  for (const a of moves) {
+    const c = clone(s);
+    if (G.move(c, curSeat, a)) continue;
+    const v = negamax(G, c, seat, depth - 1, alpha, beta, movesOf, evalFn);
+    if (maximizing) { if (v > best) best = v; if (best > alpha) alpha = best; }
+    else { if (v < best) best = v; if (best < beta) beta = best; }
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+function bestBy(G, s, seat, depth, movesOf, evalFn) {
+  let best = -Infinity, choice = [];
+  for (const a of movesOf(s)) {
+    const c = clone(s);
+    if (G.move(c, seat, a)) continue;
+    const v = negamax(G, c, seat, depth - 1, -Infinity, Infinity, movesOf, evalFn) + Math.random() * 0.01;
+    if (v > best) { best = v; choice = [a]; }
+  }
+  return choice[0];
+}
+
+// ---------- 4 в ряд ----------
+function c4Eval(s, seat) {
+  const b = s.b, R = 6, C = 7; let sc = 0;
+  for (let r = 0; r < R; r++) if (b[r][3] === seat) sc += 3; else if (b[r][3] === 1 - seat) sc -= 3;
+  const win = (cells) => {
+    let m = 0, o = 0;
+    for (const [r, c] of cells) { if (b[r][c] === seat) m++; else if (b[r][c] === 1 - seat) o++; }
+    if (m && o) return 0;
+    if (m === 3) return 5; if (m === 2) return 2;
+    if (o === 3) return -6; if (o === 2) return -2;
+    return 0;
+  };
+  for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+    const cells = [0,1,2,3].map(k => [r + dr * k, c + dc * k]);
+    if (cells.every(([rr, cc]) => rr >= 0 && rr < R && cc >= 0 && cc < C)) sc += win(cells);
+  }
+  return sc;
+}
+const c4Moves = s => [3, 2, 4, 1, 5, 0, 6].filter(c => s.b[0][c] === null).map(col => ({ col }));
+
+// ---------- Реверсі ----------
+const RW = [
+  [100,-20,10,5,5,10,-20,100],[-20,-50,-2,-2,-2,-2,-50,-20],[10,-2,1,1,1,1,-2,10],[5,-2,1,0,0,1,-2,5],
+  [5,-2,1,0,0,1,-2,5],[10,-2,1,1,1,1,-2,10],[-20,-50,-2,-2,-2,-2,-50,-20],[100,-20,10,5,5,10,-20,100]];
+function rvMobility(b, color) {
+  let n = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    if (b[r][c] !== null) continue;
+    outer: for (const [dr, dc] of [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]]) {
+      let rr = r + dr, cc = c + dc, seen = false;
+      while (rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr][cc] === 1 - color) { rr += dr; cc += dc; seen = true; }
+      if (seen && rr >= 0 && rr < 8 && cc >= 0 && cc < 8 && b[rr][cc] === color) { n++; break outer; }
+    }
+  }
+  return n;
+}
+function rvEval(s, seat) {
+  const my = seat === s.black ? 0 : 1; let sc = 0, discs = 0, mine = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const v = s.b[r][c]; if (v === null) continue; discs++;
+    if (v === my) { sc += RW[r][c]; mine++; } else sc -= RW[r][c];
+  }
+  if (discs > 52) return (2 * mine - discs) * 10 + sc; // ендшпіль: важать фішки
+  return sc + 8 * (rvMobility(s.b, my) - rvMobility(s.b, 1 - my));
+}
+
+// ---------- Шашки ----------
+function ckEval(s, seat) {
+  const my = seat === s.white ? 0 : 1; let sc = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = s.b[r][c]; if (!p) continue;
+    const adv = p.k ? 0 : (p.c === 0 ? 7 - r : r) * 0.05; // заохочуємо просування
+    const v = (p.k ? 3 : 1) + adv;
+    sc += p.c === my ? v : -v;
+  }
+  return sc;
+}
+
+// ---------- Шахи: альфа-бета з тихим пошуком ----------
+const PV = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+function chessEval(g, color) {
+  let sc = 0;
+  const bd = g.board();
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) {
+    const p = bd[r][c]; if (!p) continue;
+    let v = PV[p.type];
+    if (p.type === 'n' || p.type === 'b' || p.type === 'p') v += (3.5 - Math.abs(3.5 - c)) * 4 + (3.5 - Math.abs(3.5 - r)) * 3;
+    if (p.type === 'p') v += (p.color === 'w' ? 6 - r : r - 1) * 6;
+    sc += p.color === color ? v : -v;
+  }
+  return sc;
+}
+let deadline = 0;
+function chessSearch(g, depth, alpha, beta, color, qdepth) {
+  const toMove = g.turn();
+  const sign = toMove === color ? 1 : -1;
+  const moves = g.moves({ verbose: true });
+  if (!moves.length) return g.inCheck() ? -1e6 - depth : 0;
+  if (depth <= 0 || Date.now() > deadline) {
+    const stand = sign * chessEval(g, color);
+    if (qdepth <= 0 || Date.now() > deadline) return stand;
+    if (stand >= beta) return stand;
+    if (stand > alpha) alpha = stand;
+    const caps = moves.filter(m => m.captured).sort((a, b) => PV[b.captured] - PV[a.captured]);
+    for (const m of caps) {
+      g.move(m);
+      const v = -chessSearch(g, 0, -beta, -alpha, color === 'w' ? 'b' : 'w', qdepth - 1);
+      g.undo();
+      if (v >= beta) return v;
+      if (v > alpha) alpha = v;
+    }
+    return alpha;
+  }
+  moves.sort((a, b) => (b.captured ? PV[b.captured] : 0) - (a.captured ? PV[a.captured] : 0));
+  let best = -Infinity;
+  for (const m of moves) {
+    g.move(m);
+    const v = -chessSearch(g, depth - 1, -beta, -alpha, color === 'w' ? 'b' : 'w', qdepth);
+    g.undo();
+    if (v > best) best = v;
+    if (v > alpha) alpha = v;
+    if (alpha >= beta) break;
+  }
+  return best;
+}
+function chess(s, seat) {
+  const g = new Chess(s.fen);
+  const color = g.turn();
+  deadline = Date.now() + 700; // думаємо не довше ~0.7 с, щоб не гальмувати сервер
+  const moves = g.moves({ verbose: true }).sort((a, b) => (b.captured ? PV[b.captured] : 0) - (a.captured ? PV[a.captured] : 0));
+  let best = -Infinity, choice = [];
+  for (const m of moves) {
+    g.move(m);
+    const v = -chessSearch(g, 1, -Infinity, Infinity, color === 'w' ? 'b' : 'w', 2) + Math.random() * 8;
+    g.undo();
+    if (v > best) { best = v; choice = [m]; }
+  }
+  const m = choice[0] || pick(moves);
+  return { from: m.from, to: m.to, promotion: m.promotion || 'q' };
+}
+
+// ---------- П'ять у ряд: евристика за шаблонами ----------
+function gmScore(b, r, c, who) {
+  const N = 15; let total = 0;
+  for (const [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+    let cnt = 1, open = 0;
+    for (const s of [1, -1]) {
+      let rr = r + dr * s, cc = c + dc * s;
+      while (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr][cc] === who) { cnt++; rr += dr * s; cc += dc * s; }
+      if (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr][cc] === null) open++;
+    }
+    if (cnt >= 5) total += 1e6;
+    else if (cnt === 4) total += open === 2 ? 5e4 : open === 1 ? 6000 : 0;
+    else if (cnt === 3) total += open === 2 ? 3000 : open === 1 ? 300 : 0;
+    else if (cnt === 2) total += open === 2 ? 120 : open === 1 ? 20 : 0;
+    else total += open;
+  }
+  return total;
+}
+function gomoku(s, seat) {
+  const b = s.b, N = 15;
+  if (!s.count) return { r: 7, c: 7 };
+  let best = -1, choice = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
+    if (b[r][c] !== null) continue;
+    let near = false;
+    for (let dr = -2; dr <= 2 && !near; dr++) for (let dc = -2; dc <= 2; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr][cc] !== null) { near = true; break; } }
+    if (!near) continue;
+    const v = gmScore(b, r, c, seat) * 1.1 + gmScore(b, r, c, 1 - seat) + Math.random();
+    if (v > best) { best = v; choice = [{ r, c }]; }
+  }
+  return choice[0];
+}
+
+// ---------- Крапки ----------
+function dots(s, seat) {
+  const N = 5;
+  const lines = [];
+  s.h.forEach((row, r) => row.forEach((v, c) => v === null && lines.push({ k: 'h', r, c })));
+  s.v.forEach((row, r) => row.forEach((v, c) => v === null && lines.push({ k: 'v', r, c })));
+  const sides = (r, c) => [s.h[r][c], s.h[r + 1][c], s.v[r][c], s.v[r][c + 1]].filter(x => x !== null).length;
+  const boxesOf = l => (l.k === 'h' ? [[l.r - 1, l.c], [l.r, l.c]] : [[l.r, l.c - 1], [l.r, l.c]]).filter(([r, c]) => r >= 0 && c >= 0 && r < N && c < N);
+  const completes = lines.filter(l => boxesOf(l).some(([r, c]) => sides(r, c) === 3));
+  if (completes.length) return pick(completes);
+  const safe = lines.filter(l => boxesOf(l).every(([r, c]) => sides(r, c) < 2));
+  if (safe.length) return pick(safe);
+  // віддаємо найменше: рахуємо, скільки квадратів суперник забере ланцюжком
+  let best = Infinity, choice = lines[0];
+  for (const l of lines) {
+    const c = clone(s);
+    (l.k === 'h' ? c.h : c.v)[l.r][l.c] = 1 - seat;
+    let given = 0, progress = true;
+    while (progress) {
+      progress = false;
+      for (let r = 0; r < N; r++) for (let cc = 0; cc < N; cc++) {
+        const sd = [[c.h, r, cc], [c.h, r + 1, cc], [c.v, r, cc], [c.v, r, cc + 1]];
+        const open = sd.filter(([a, rr, kk]) => a[rr][kk] === null);
+        if (c.box[r][cc] === null && open.length === 1) { const [a, rr, kk] = open[0]; a[rr][kk] = 1 - seat; c.box[r][cc] = 1 - seat; given++; progress = true; }
+      }
+    }
+    if (given < best) { best = given; choice = l; }
+  }
+  return choice;
+}
+
+// ---------- Морський бій: полювання й добивання ----------
+function battleship(s, seat) {
+  if (s.phase === 'setup') return { type: 'ready' };
+  const sh = s.shots[seat], N = 10;
+  const inB = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
+  const hits = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (sh[r][c] === 2) hits.push([r, c]);
+  if (hits.length) {
+    // якщо влучань у ряд кілька — продовжуємо лінію
+    const cand = [];
+    for (const [r, c] of hits) {
+      const horiz = hits.some(([r2, c2]) => r2 === r && Math.abs(c2 - c) === 1);
+      const vert = hits.some(([r2, c2]) => c2 === c && Math.abs(r2 - r) === 1);
+      const dirs = horiz ? [[0, 1], [0, -1]] : vert ? [[1, 0], [-1, 0]] : [[0, 1], [0, -1], [1, 0], [-1, 0]];
+      for (const [dr, dc] of dirs) { const rr = r + dr, cc = c + dc; if (inB(rr, cc) && !sh[rr][cc]) cand.push([rr, cc]); }
+    }
+    if (cand.length) { const [r, c] = pick(cand); return { type: 'fire', r, c }; }
+  }
+  const free = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!sh[r][c] && (r + c) % 2 === 0) free.push([r, c]);
+  const any = [];
+  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!sh[r][c]) any.push([r, c]);
+  const [r, c] = pick(free.length ? free : any);
+  return { type: 'fire', r, c };
+}
+
+// ---------- Дурак ----------
+function durak(s, seat) {
+  const rank = c => parseInt(c, 10), suit = c => c.slice(-1);
+  const cost = c => rank(c) + (suit(c) === s.trump ? 20 : 0);
+  const hand = s.hands[seat].slice().sort((a, b) => cost(a) - cost(b));
+  const beats = (d, a) => (suit(d) === suit(a) && rank(d) > rank(a)) || (suit(d) === s.trump && suit(a) !== s.trump);
+  if (s.attacker === seat) {
+    if (!s.table.length) return { type: 'attack', card: hand[0] };
+    const ranks = new Set(s.table.flatMap(p => [p.a, p.d].filter(Boolean).map(rank)));
+    const open = s.table.filter(p => !p.d).length;
+    const room = s.table.length < s.limit && (s.phase === 'taking' || open + 1 <= s.hands[1 - seat].length);
+    if (room) {
+      const lateGame = s.deck.length === 0;
+      const t = hand.find(c => ranks.has(rank(c)) && (lateGame || (suit(c) !== s.trump && rank(c) <= 11)));
+      if (t) return { type: 'attack', card: t };
+    }
+    return { type: 'done' };
+  }
+  // захист: перша неприкрита карта, найдешевшою, що б'є
+  const i = s.table.findIndex(p => !p.d);
+  const a = s.table[i].a;
+  const opts = hand.filter(c => beats(c, a));
+  if (!opts.length) return { type: 'take' };
+  const card = opts[0];
+  // не палимо старшого козиря на дрібницю на початку гри
+  if (suit(card) === s.trump && rank(card) >= 13 && s.deck.length > 12 && suit(a) !== s.trump && s.table.length <= 1) return { type: 'take' };
+  return { type: 'defend', card, target: i };
+}
+
+// ---------- Вибір ходу ----------
+function decide(game, s, seat, G) {
+  switch (game) {
+    case 'ttt': return ttt(s, seat);
+    case 'rps': return { pick: pick(['rock', 'paper', 'scissors']) };
+    case 'connect4': return bestBy(G, s, seat, 5, c4Moves, c4Eval);
+    case 'reversi': return bestBy(G, s, seat, 4, st => G.view(st, seat).moves.map(([r, c]) => ({ r, c })), rvEval);
+    case 'checkers': {
+      const movesOf = st => { const v = G.view(st, seat); const out = []; for (const k in v.moves) for (const m of v.moves[k]) out.push({ from: k.split(',').map(Number), to: m.to }); return out; };
+      return bestBy(G, s, seat, 4, movesOf, ckEval);
+    }
+    case 'chess': return chess(s, seat);
+    case 'gomoku': return gomoku(s, seat);
+    case 'dots': return dots(s, seat);
+    case 'battleship': return battleship(s, seat);
+    case 'durak': return durak(s, seat);
+  }
+  return null;
+}
+
+// Запасний варіант, якщо щось пішло не так: будь-який дозволений хід
+function fallback(game, s, seat, G) {
+  const v = G.view(s, seat);
+  switch (game) {
+    case 'ttt': return { cell: s.board.findIndex(x => x === null) };
+    case 'connect4': return pick(c4Moves(s));
+    case 'reversi': { const [r, c] = v.moves[0]; return { r, c }; }
+    case 'checkers': { const k = Object.keys(v.moves)[0]; return { from: k.split(',').map(Number), to: v.moves[k][0].to }; }
+    case 'chess': { const k = Object.keys(v.moves)[0]; return { from: k, to: v.moves[k][0].to, promotion: 'q' }; }
+    case 'durak': return s.attacker === seat ? { type: 'done' } : { type: 'take' };
+  }
+  return null;
+}
+
+module.exports = { needsAct, decide, fallback };
