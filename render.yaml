@@ -4,6 +4,8 @@ services:
     name: kent-games
     runtime: node
     plan: free
+    region: frankfurt
+    autoDeploy: true
     buildCommand: npm install --omit=dev
     startCommand: node server.js
     healthCheckPath: /health
