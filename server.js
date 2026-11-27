@@ -127,7 +127,7 @@ function scheduleBot(room) {
   };
   if (!act) return;
   const quick = room.game === 'rps' || (room.game === 'battleship' && room.state.phase === 'setup');
-  const delay = quick ? 900 + Math.random() * 600 : room.game === 'durak' ? 650 + Math.random() * 500 : 450 + Math.random() * 500;
+  const delay = quick ? 700 + Math.random() * 400 : room.game === 'durak' ? 450 + Math.random() * 350 : 300 + Math.random() * 300;
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
     if (!rooms.has(room.id)) return;
