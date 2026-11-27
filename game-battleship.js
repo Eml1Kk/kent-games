@@ -1,5 +1,5 @@
 // Морський бій 10×10, класичний флот: 4, 3,3, 2,2,2, 1,1,1,1. Кораблі не торкаються навіть кутами.
-// Влучив — стріляєш ще раз. Розстановка випадкова, її можна перемішувати до натискання «Готовий».
+// Влучив — стріляєш ще раз. Кораблі можна перемішати або розставити руками до натискання «Готовий».
 const N = 10;
 const FLEET = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1];
 const inB = (r, c) => r >= 0 && r < N && c >= 0 && c < N;
@@ -31,6 +31,31 @@ function randomFleet() {
   }
 }
 
+// Перевірка ручної розстановки: ті самі довжини, прямі кораблі, не торкаються навіть кутами
+function validFleet(ships) {
+  if (!Array.isArray(ships) || ships.length !== FLEET.length) return null;
+  const lens = ships.map(s => (Array.isArray(s) ? s.length : 0)).sort((a, b) => b - a);
+  if (lens.join() !== FLEET.join()) return null;
+  const owner = Array.from({ length: N }, () => Array(N).fill(-1));
+  const out = [];
+  for (let i = 0; i < ships.length; i++) {
+    const cells = ships[i].map(x => [x[0] | 0, x[1] | 0]).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    if (!cells.every(([r, c]) => inB(r, c))) return null;
+    const hor = cells.every(([r]) => r === cells[0][0]), ver = cells.every(([, c]) => c === cells[0][1]);
+    if (!hor && !ver) return null;
+    for (let j = 1; j < cells.length; j++) if ((hor ? cells[j][1] - cells[j - 1][1] : cells[j][0] - cells[j - 1][0]) !== 1) return null;
+    for (const [r, c] of cells) {
+      for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr, cc = c + dc;
+        if (inB(rr, cc) && owner[rr][cc] !== -1 && owner[rr][cc] !== i) return null;
+      }
+    }
+    cells.forEach(([r, c]) => (owner[r][c] = i));
+    out.push({ cells, hits: 0 });
+  }
+  return out;
+}
+
 const grid = () => Array.from({ length: N }, () => Array(N).fill(0)); // 0 нічого, 1 мимо, 2 влучив, 3 потопив
 
 function create(firstSeat = 0) {
@@ -41,6 +66,7 @@ function move(s, seat, a) {
   if (s.winner !== null) return 'Гра вже закінчилась';
   if (s.phase === 'setup') {
     if (a.type === 'shuffle') { if (s.ready[seat]) return 'Ти вже готовий'; s.fleets[seat] = randomFleet(); return null; }
+    if (a.type === 'place') { if (s.ready[seat]) return 'Ти вже готовий'; const f = validFleet(a.ships); if (!f) return 'Кораблі не можуть торкатися'; s.fleets[seat] = f; return null; }
     if (a.type === 'ready') { s.ready[seat] = true; if (s.ready[0] && s.ready[1]) { s.phase = 'play'; s.turn = s.first; } return null; }
     return 'Спершу розстав кораблі';
   }
@@ -79,4 +105,4 @@ function view(s, seat) {
   };
 }
 
-module.exports = { create, move, view };
+module.exports = { create, move, view, validFleet };

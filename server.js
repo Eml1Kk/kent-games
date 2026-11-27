@@ -90,7 +90,7 @@ function broadcast(room) {
       room: {
         id: room.id, game: room.game, me, invite: inviteLink(room.id),
         players: room.seats.map((s, i) => s ? { name: s.name, photo: s.photo, online: online(room, i), bot: !!s.bot } : null),
-        scores: room.scores, rematch: room.rematch, drawOffer: room.drawOffer, end: room.end,
+        scores: room.scores, rematch: room.rematch, drawOffer: room.drawOffer, end: room.end, level: room.level || null,
       },
       g: GAMES[room.game].view(room.state, me),
     }));
@@ -118,7 +118,7 @@ function scheduleBot(room) {
   else if (room.drawOffer === 1 - bs) act = () => { room.drawOffer = null; }; // бот від нічиєї відмовляється
   else if (AI.needsAct(room.game, room.state, bs, G)) act = () => {
     let a = null;
-    try { a = AI.decide(room.game, room.state, bs, G); } catch (e) { console.error('bot', e); }
+    try { a = AI.decide(room.game, room.state, bs, G, room.level); } catch (e) { console.error('bot', e); }
     let e = a ? G.move(room.state, bs, a) : 'no move';
     if (e) { const f = AI.fallback(room.game, room.state, bs, G); e = f ? G.move(room.state, bs, f) : e; }
     if (e) { console.error('Бот не зміг сходити:', room.game, e); room.state.winner = 1 - bs; room.end = { by: 'resign', seat: bs }; }
@@ -154,7 +154,7 @@ function handle(ws, msg) {
     if (!GAMES[msg.game]) return err(ws, 'Такої гри нема');
     const room = createRoom(msg.game);
     room.seats[0] = { pid: ws.pid, name: ws.name, photo: ws.photo };
-    if (msg.vsBot) room.seats[1] = { pid: 'bot', name: 'Бот', photo: null, bot: true };
+    if (msg.vsBot) { room.seats[1] = { pid: 'bot', name: 'Бот', photo: null, bot: true }; room.level = ['easy', 'normal', 'hard'].includes(msg.level) ? msg.level : 'normal'; }
     ws.roomId = room.id;
     return broadcast(room);
   }

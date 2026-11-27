@@ -179,10 +179,10 @@ function chessSearch(g, depth, alpha, beta, color, qdepth) {
   }
   return best;
 }
-function chess(s, seat) {
+function chess(s, seat, ms = 700) {
   const g = new Chess(s.fen);
   const color = g.turn();
-  deadline = Date.now() + 700; // думаємо не довше ~0.7 с, щоб не гальмувати сервер
+  deadline = Date.now() + ms; // думаємо обмежений час, щоб не гальмувати сервер
   const moves = g.moves({ verbose: true }).sort((a, b) => (b.captured ? PV[b.captured] : 0) - (a.captured ? PV[a.captured] : 0));
   let best = -Infinity, choice = [];
   for (const m of moves) {
@@ -213,7 +213,7 @@ function gmScore(b, r, c, who) {
   }
   return total;
 }
-function gomoku(s, seat) {
+function gomoku(s, seat, noise = 1) {
   const b = s.b, N = 15;
   if (!s.count) return { r: 7, c: 7 };
   let best = -1, choice = [];
@@ -222,7 +222,7 @@ function gomoku(s, seat) {
     let near = false;
     for (let dr = -2; dr <= 2 && !near; dr++) for (let dc = -2; dc <= 2; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < N && cc >= 0 && cc < N && b[rr][cc] !== null) { near = true; break; } }
     if (!near) continue;
-    const v = gmScore(b, r, c, seat) * 1.1 + gmScore(b, r, c, 1 - seat) + Math.random();
+    const v = gmScore(b, r, c, seat) * 1.1 + gmScore(b, r, c, 1 - seat) + Math.random() * noise;
     if (v > best) { best = v; choice = [{ r, c }]; }
   }
   return choice[0];
@@ -315,21 +315,66 @@ function durak(s, seat) {
 }
 
 // ---------- Вибір ходу ----------
-function decide(game, s, seat, G) {
+// Складність: easy — часто ходить навмання і думає неглибоко; normal — іноді помиляється; hard — на повну
+const LEVEL = {
+  easy: { blunder: 0.55, c4: 2, rv: 1, ck: 1, chessMs: 120, gmNoise: 4000 },
+  normal: { blunder: 0.15, c4: 4, rv: 3, ck: 3, chessMs: 450, gmNoise: 300 },
+  hard: { blunder: 0, c4: 6, rv: 4, ck: 5, chessMs: 1400, gmNoise: 1 },
+};
+function decide(game, s, seat, G, level = 'normal') {
+  const L = LEVEL[level] || LEVEL.normal;
+  if (game !== 'rps' && !(game === 'battleship' && s.phase === 'setup') && Math.random() < L.blunder) {
+    const r = randomMove(game, s, seat, G);
+    if (r) return r;
+  }
   switch (game) {
-    case 'ttt': return ttt(s, seat);
+    case 'ttt': return level === 'easy' ? randomMove(game, s, seat, G) : ttt(s, seat);
     case 'rps': return { pick: pick(['rock', 'paper', 'scissors']) };
-    case 'connect4': return bestBy(G, s, seat, 5, c4Moves, c4Eval);
-    case 'reversi': return bestBy(G, s, seat, 4, st => G.view(st, seat).moves.map(([r, c]) => ({ r, c })), rvEval);
+    case 'connect4': return bestBy(G, s, seat, L.c4, c4Moves, c4Eval);
+    case 'reversi': return bestBy(G, s, seat, L.rv, st => G.view(st, seat).moves.map(([r, c]) => ({ r, c })), rvEval);
     case 'checkers': {
       const movesOf = st => { const v = G.view(st, seat); const out = []; for (const k in v.moves) for (const m of v.moves[k]) out.push({ from: k.split(',').map(Number), to: m.to }); return out; };
-      return bestBy(G, s, seat, 4, movesOf, ckEval);
+      return bestBy(G, s, seat, L.ck, movesOf, ckEval);
     }
-    case 'chess': return chess(s, seat);
-    case 'gomoku': return gomoku(s, seat);
+    case 'chess': return chess(s, seat, L.chessMs);
+    case 'gomoku': return gomoku(s, seat, L.gmNoise);
     case 'dots': return dots(s, seat);
     case 'battleship': return battleship(s, seat);
     case 'durak': return durak(s, seat);
+  }
+  return null;
+}
+
+// Будь-який дозволений хід навмання — для легкого рівня
+function randomMove(game, s, seat, G) {
+  const v = G.view(s, seat);
+  switch (game) {
+    case 'ttt': return { cell: pick(s.board.map((x, i) => (x === null ? i : -1)).filter(i => i >= 0)) };
+    case 'connect4': return pick(c4Moves(s));
+    case 'reversi': { if (!v.moves.length) return null; const [r, c] = pick(v.moves); return { r, c }; }
+    case 'checkers': { const ks = Object.keys(v.moves); if (!ks.length) return null; const k = pick(ks); return { from: k.split(',').map(Number), to: pick(v.moves[k]).to }; }
+    case 'chess': { const ks = Object.keys(v.moves); if (!ks.length) return null; const k = pick(ks); return { from: k, to: pick(v.moves[k]).to, promotion: 'q' }; }
+    case 'gomoku': {
+      const out = [];
+      for (let r = 0; r < 15; r++) for (let c = 0; c < 15; c++) if (s.b[r][c] === null) {
+        let near = !s.count;
+        for (let dr = -1; dr <= 1 && !near; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < 15 && cc >= 0 && cc < 15 && s.b[rr][cc] !== null) { near = true; break; } }
+        if (near) out.push({ r, c });
+      }
+      return out.length ? pick(out) : null;
+    }
+    case 'dots': {
+      const out = [];
+      s.h.forEach((row, r) => row.forEach((x, c) => x === null && out.push({ k: 'h', r, c })));
+      s.v.forEach((row, r) => row.forEach((x, c) => x === null && out.push({ k: 'v', r, c })));
+      return out.length ? pick(out) : null;
+    }
+    case 'battleship': {
+      const out = [];
+      for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if (!s.shots[seat][r][c]) out.push({ type: 'fire', r, c });
+      return out.length ? pick(out) : null;
+    }
+    case 'durak': return null; // у дураку «навмання» легко зробити недозволений хід — лишаємо звичайну логіку
   }
   return null;
 }
