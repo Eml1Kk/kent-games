@@ -74,7 +74,7 @@
     battleship: { name: 'Морський бій', desc: 'Влучив — стріляєш ще', color: 'var(--sky)',
       art: A(`<path d="M12 46h56l-8 14H22z" fill="${CR}"/><path d="M26 46V34h20v12M34 34v-8h8" fill="${CR}"/><path d="M50 30l12 6-12 6" fill="#FF5B4F"/><path d="M8 68c6-4 10-4 16 0s10 4 16 0 10-4 16 0 10 4 16 0"/>`) },
     chess: { name: 'Шахи', desc: 'Повні правила', color: 'var(--lilac)',
-      art: A(`<path d="M24 68h34M28 62h26c-1-10-2-16 0-24-6-2-10-4-14-2l-6 8-6-2 4-12c2-8 8-14 18-14 10 2 14 12 12 26-1 8-2 14-2 20" fill="${CR}"/><circle cx="44" cy="24" r="2" fill="${K}"/>`) },
+      art: A(`<g transform="translate(-3 -5) scale(2.1)" stroke-width="1.45"><path d="M13 31l1.2-7.6-3.6-3c-1.2-1-1.3-3.1-.1-4.3l5.8-6.4 1.6-5 3.6 3.9c5.4 1.1 8.7 5.6 8.4 12.6L29 31z" fill="${CR}"/><rect x="9.5" y="30.6" width="21" height="5" rx="2.5" fill="${CR}"/><circle cx="17.6" cy="13.4" r="1.5" fill="${K}" stroke="none"/></g>`) },
     checkers: { name: 'Шашки', desc: 'Бити обов’язково', color: 'var(--sun)',
       art: A(`<ellipse cx="34" cy="52" rx="20" ry="9" fill="#FF5B4F"/><path d="M14 52v6c0 5 9 9 20 9s20-4 20-9v-6" fill="#FF5B4F"/><ellipse cx="48" cy="32" rx="20" ry="9" fill="${CR}"/><path d="M28 32v6c0 5 9 9 20 9s20-4 20-9v-6" fill="${CR}"/>`) },
     connect4: { name: '4 в ряд', desc: 'Кидай фішки згори', color: 'var(--mint)',
@@ -376,6 +376,10 @@
     const sameRoom = lastRoomId === S.room.id;
     const fresh = sameRoom && !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
     ui.endedNow = fresh && isOver() && !wasOver(prev.g);
+    // Результат не показуємо раніше за анімацію: поки летить фішка / б'ються кулаки / тоне корабель,
+    // статус, рахунок і табличка лишаються старими, а міняються вже після анімації
+    const hold = fresh ? holdFor(game) : 0;
+    if (hold) ui.hold = { until: performance.now() + hold, title: ui.statusTitle, hint: ui.statusHint, score: ui.scoreKey };
     const before = sameRoom ? { cards: snapAttr('data-fid'), pieces: snapAttr('data-pk') } : null;
     syncPhases();
     $app.innerHTML = `
@@ -391,15 +395,18 @@
     lastRoomId = S.room.id;
     placeTurnPill(sameRoom ? ui.turnSeat : null);
     ui.turnSeat = isOver() || game === 'rps' ? -1 : S.g.turn;
-    animateStatus(st, sameRoom);
-    animateScore(sameRoom);
+    const holdLeft = ui.hold ? ui.hold.until - performance.now() : 0;
+    if (holdLeft <= 0) ui.hold = null;
+    animateStatus(st, sameRoom, holdLeft);
+    animateScore(sameRoom, holdLeft);
+    if (holdLeft > 0) $app.querySelector('.result')?.style.setProperty('--hold', Math.round(holdLeft) + 'ms');
     if (before) {
       if (game === 'durak') animateDurak(before.cards, fresh);
       if ((game === 'chess' || game === 'checkers') && fresh) animatePieces(before.pieces);
       if (game === 'battleship' && fresh) bsShotFx();
       if (game === 'rps' && fresh) rpsReveal();
     }
-    if (ui.endedNow) setTimeout(endFx, { rps: 1250, battleship: 900, durak: 700 }[game] || 650);
+    if (ui.endedNow) setTimeout(endFx, Math.max(0, holdLeft) + 150);
     if (ui.dropGhost) { ui.dropGhost.remove(); ui.dropGhost = null; }
     prev.g = S.g; // наступне локальне перемальовування вже не вважатиметься новим ходом
   }
@@ -446,27 +453,59 @@
     }
   }
 
-  // Новий заголовок статусу виїжджає знизу, підказка проявляється слідом
-  function animateStatus(st, sameRoom) {
+  // Скільки тримати результат прихованим — до кінця фінальної анімації кожної гри (мс).
+  // Здача й нічия за згодою — без анімації, показуємо одразу.
+  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900 };
+  function holdFor(game) {
+    const g = S.g, pg = prev.g;
+    if (ui.endedNow) return S.room.end && (S.room.end.by === 'resign' || S.room.end.by === 'agreed') ? 0 : END_HOLD[game] || 800;
+    // КНП: раунд зіграно — рахунок у підказці міняємо, коли кулаки вже розкрились
+    if (game === 'rps' && pg && pg.rounds && pg.rounds.length < g.rounds.length) return 1350;
+    return 0;
+  }
+  // Новий заголовок статусу виїжджає знизу, підказка проявляється слідом.
+  // Якщо результат ще тримаємо (hold), спершу показуємо старий текст, а новий — коли мине hold.
+  function animateStatus(st, sameRoom, hold = 0) {
     const key = (st.title || '') + '|' + (st.hint || '');
     const changed = sameRoom && ui.statusKey !== undefined && ui.statusKey !== key;
     const titleChanged = sameRoom && ui.statusTitle !== (st.title || '');
-    ui.statusKey = key; ui.statusTitle = st.title || '';
-    if (!changed) return;
+    ui.statusKey = key; ui.statusTitle = st.title || ''; ui.statusHint = st.hint || '';
     const h = $app.querySelector('.status h3'), p = $app.querySelector('.status .hint');
+    if (hold > 0 && ui.hold) {
+      const box = $app.querySelector('.status'), wasMine = box?.classList.contains('mine');
+      if (h) h.textContent = ui.hold.title ?? h.textContent;
+      if (p) p.innerHTML = ui.hold.hint ?? p.innerHTML;
+      box?.classList.remove('mine');
+      clearTimeout(ui.statusT);
+      ui.statusT = setTimeout(() => {
+        if (!h || !h.isConnected) return;
+        h.innerHTML = st.title || ''; if (p) p.innerHTML = st.hint || '';
+        box.classList.toggle('mine', !!wasMine);
+        if (h.textContent !== (ui.hold?.title ?? '')) h.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.34,1.3,.64,1)' });
+        p?.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: 80, easing: 'ease-out', fill: 'backwards' });
+      }, hold);
+      return;
+    }
+    if (!changed) return;
     if (titleChanged) h?.animate([{ transform: 'translateY(14px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.34,1.3,.64,1)' });
     p?.animate([{ opacity: 0, transform: 'translateY(6px)' }, { opacity: 1, transform: 'none' }], { duration: 260, delay: titleChanged ? 80 : 0, easing: 'ease-out', fill: 'backwards' });
     if (titleChanged && st.mine) sfx.play('turn');
     if (titleChanged && st.mine) $app.querySelector('.status .pulse')?.animate([{ transform: 'scale(.2)' }, { transform: 'scale(1.6)' }, { transform: 'scale(1)' }], { duration: 420, easing: 'ease-out' });
   }
-  function animateScore(sameRoom) {
+  function animateScore(sameRoom, hold = 0) {
     const sc = S.room.scores.join(':');
-    if (sameRoom && ui.scoreKey && ui.scoreKey !== sc) {
-      const [a, b] = ui.scoreKey.split(':').map(Number);
+    const old = hold > 0 && ui.hold && ui.hold.score ? ui.hold.score : ui.scoreKey;
+    if (sameRoom && old && old !== sc) {
+      const [a, b] = old.split(':').map(Number);
       const who = S.room.scores[0] !== a ? 0 : S.room.scores[1] !== b ? 1 : -1;
-      if (who >= 0) $app.querySelector(`.score b[data-s="${who === S.me ? 'me' : 'opp'}"]`)?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.9) rotate(-8deg)', color: '#FFC83D' }, { transform: 'scale(1)' }], { duration: 650, delay: 500, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      const el = who >= 0 && $app.querySelector(`.score b[data-s="${who === S.me ? 'me' : 'opp'}"]`);
+      if (el) {
+        // поки триває hold — на табло стара цифра; нова з'являється разом із «підстрибуванням»
+        if (hold > 0) { el.textContent = [a, b][who]; setTimeout(() => { if (el.isConnected) el.textContent = S.room.scores[who]; }, hold); }
+        el.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.9) rotate(-8deg)', color: '#FFC83D' }, { transform: 'scale(1)' }], { duration: 650, delay: Math.max(0, hold), easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      }
     }
-    ui.scoreKey = sc;
+    if (hold > 0) setTimeout(() => { ui.scoreKey = sc; }, hold); else ui.scoreKey = sc;
   }
 
   // Кінець партії: великий штамп на весь екран, конфеті при перемозі, трус при поразці
@@ -640,7 +679,7 @@
     victims.forEach((v, i) => knock(v, (landed ? 0 : dur * 0.55) + i * 90));
     if (ui.endedNow && S.room.game === 'chess') {
       const loser = g.winner === 'draw' ? null : (g.winner === g.white ? 'b' : 'w');
-      if (loser) $app.querySelectorAll(`.piece.${loser}`).forEach(p => { if (p.textContent.startsWith('♚')) p.classList.add('mated'); });
+      if (loser) $app.querySelectorAll(`.piece.${loser}`).forEach(p => { if (p.classList.contains('pk-k')) p.classList.add('mated'); });
     }
   }
 
@@ -689,7 +728,7 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
-      case 'gomoku': return { ...T, hint: 'Збери п’ять підряд у будь-який бік.' };
+      case 'gomoku': return { ...T, hint: myTurn() ? 'Затисни палець на полі — з’явиться приціл.' : 'Збери п’ять підряд у будь-який бік.' };
       case 'rps': {
         if (!g.mine) return { title: g.oppPicked ? `${n} уже обрав` : 'Обирай!', mine: true, hint: `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}, граємо до ${g.to}` };
         return { title: `Чекаємо ${n}`, hint: `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}, граємо до ${g.to}` };
@@ -775,7 +814,18 @@
   }
 
   // ---------- Шахи ----------
-  const GLYPH = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+  // Власні мінімалістичні фігури (SVG) — однакові на всіх телефонах, на відміну від символів ♞♛.
+  // Прості геометричні силуети на спільній основі; деталь (очко коня, проріз слона) — контрастним кольором.
+  const PIECE_PATH = {
+    p: '<path class="pf" d="M14 31c.4-5.2 2.4-8.6 6-9.4 3.6.8 5.6 4.2 6 9.4z"/><circle class="pf" cx="20" cy="15.2" r="5.6"/>',
+    r: '<path class="pf" d="M11.5 7.5h4v3h2.75v-3h3.5v3h2.75v-3h4V16H11.5z"/><path class="pf" d="M13.5 16h13v15h-13z"/>',
+    b: '<path class="pf" d="M20 6.5c6 4.3 7.8 11.6 4.6 16.5L26.5 31h-13l1.9-8c-3.2-4.9-1.4-12.2 4.6-16.5z"/><circle class="pf" cx="20" cy="5" r="2.2"/><path class="pd" d="M22.6 11.8l-4.4 5"/>',
+    n: '<path class="pf" d="M13 31l1.2-7.6-3.6-3c-1.2-1-1.3-3.1-.1-4.3l5.8-6.4 1.6-5 3.6 3.9c5.4 1.1 8.7 5.6 8.4 12.6L29 31z"/><circle class="pe" cx="17.6" cy="13.4" r="1.5"/>',
+    q: '<path class="pf" d="M13 31l-2.2-17 5.4 6.4L20 10.6l3.8 9.8 5.4-6.4L27 31z"/><circle class="pf" cx="10.6" cy="11.6" r="2.3"/><circle class="pf" cx="20" cy="8.2" r="2.3"/><circle class="pf" cx="29.4" cy="11.6" r="2.3"/>',
+    k: '<path class="pf" d="M13 31c.2-5.6-.8-10.4 1.4-14.6h11.2c2.2 4.2 1.2 9 1.4 14.6z"/><path class="pf" d="M15 13h10v3.4H15z"/><path class="pf" d="M18.6 2.4h2.8v3h3v2.8h-3V13h-2.8V8.2h-3V5.4h3z"/>',
+  };
+  const pieceSvg = (color, t) => `<svg viewBox="0 0 40 40" aria-hidden="true">${PIECE_PATH[t]}<rect class="pf" x="9.5" y="30.6" width="21" height="5" rx="2.5"/></svg>`;
+  const pieceHtml = (color, t, attrs = '') => `<span class="piece ${color} pk-${t}" ${attrs}>${pieceSvg(color, t)}</span>`;
   const FILES = 'abcdefgh';
   function renderChess() {
     const g = S.g, flip = S.me !== g.white;
@@ -788,7 +838,7 @@
       const cls = ['sq', (br + bc) % 2 ? 'dark' : '', g.last && (g.last.from === sq || g.last.to === sq) ? 'last' : '', ui.sel === sq ? 'sel' : '',
         targets.includes(sq) ? 'target' : '', targets.includes(sq) && p ? 'occupied' : '', g.check && p === turnColor + 'k' ? 'check' : ''].join(' ');
       const coord = (r === 7 ? `<span class="coord f">${FILES[bc]}</span>` : '') + (c === 0 ? `<span class="coord r">${8 - br}</span>` : '');
-      html += `<button class="${cls}" data-act="chess" data-sq="${sq}" aria-label="${sq}">${p ? `<span class="piece ${p[0]}" data-pk="${sq}">${GLYPH[p[1]]}${VS}</span>` : ''}${coord}</button>`;
+      html += `<button class="${cls}" data-act="chess" data-sq="${sq}" aria-label="${sq}">${p ? pieceHtml(p[0], p[1], `data-pk="${sq}"`) : ''}${coord}</button>`;
     }
     return `<div class="tray chess"><div class="board">${html}</div></div>
       <p class="moves">${g.history.length ? 'Останні ходи: ' + esc(g.history.join(' ')) : ''}</p>`;
@@ -796,7 +846,7 @@
   function promoBox() {
     const c = S.me === S.g.white ? 'w' : 'b';
     return `<div class="promo"><div><h3>На кого міняємо пішака?</h3>
-      ${['q', 'r', 'b', 'n'].map(p => `<button data-act="promo" data-p="${p}" aria-label="${{ q: 'Ферзь', r: 'Тура', b: 'Слон', n: 'Кінь' }[p]}"><span class="piece ${c}">${GLYPH[p]}${VS}</span></button>`).join('')}
+      ${['q', 'r', 'b', 'n'].map(p => `<button data-act="promo" data-p="${p}" aria-label="${{ q: 'Ферзь', r: 'Тура', b: 'Слон', n: 'Кінь' }[p]}">${pieceHtml(c, p)}</button>`).join('')}
     </div></div>`;
   }
   function clickChess(sq) {
@@ -901,6 +951,86 @@
     }
     return `<div class="tray gomoku"><div class="board">${html}</div></div>`;
   }
+
+  // ---------- П'ять у ряд: приціл під пальцем ----------
+  // Поле 15×15 — клітинка ~20px, палець накриває кілька. Затисни або поведи пальцем —
+  // з'явиться невелика лупа з хрестиком і «привидом» каменя; відпустив — камінь став.
+  // Швидкий тап, як і раніше, ставить одразу.
+  let gAim = null;
+  $app.addEventListener('pointerdown', e => {
+    const board = e.target.closest('.gomoku .board');
+    if (!board || !myTurn() || isOver()) return;
+    gAim = { id: e.pointerId, board, x: e.clientX, y: e.clientY, active: false };
+    gAim.t = setTimeout(() => gAim && gStart(), 200);
+  });
+  function gStart() {
+    const a = gAim; a.active = true;
+    document.querySelectorAll('.loupe').forEach(x => x.remove());
+    a.rect = a.board.getBoundingClientRect();
+    const lp = document.createElement('div');
+    lp.className = 'loupe small';
+    const wrap = document.createElement('div');
+    wrap.className = 'gomoku';
+    const clone = a.board.cloneNode(true);
+    Object.assign(clone.style, { width: a.rect.width + 'px', height: a.rect.height + 'px', position: 'absolute', left: 0, top: 0, transformOrigin: '0 0' });
+    wrap.appendChild(clone);
+    lp.innerHTML = '<div class="lp-in"></div><i class="cross"></i>';
+    lp.querySelector('.lp-in').appendChild(wrap);
+    document.body.appendChild(lp);
+    lp.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    a.lp = lp; a.clone = clone;
+    haptic('impactOccurred', 'light');
+    gMove(a.x, a.y);
+  }
+  function gMove(x, y) {
+    const a = gAim, { rect, lp, clone, board } = a, N = 15, Z = 1.75, S2 = 104; // у лупі видно ~3 клітинки навколо
+    const cs = rect.width / N;
+    const r = Math.max(0, Math.min(N - 1, Math.floor((y - rect.top) / cs))), c = Math.max(0, Math.min(N - 1, Math.floor((x - rect.left) / cs)));
+    // лупа — над пальцем; не влазить — збоку; ніколи не під пальцем (там рука)
+    const side = x < innerWidth / 2 ? 1 : -1, finger = { l: x - 28, t: y - 32, r: x + 28, b: innerHeight };
+    const ok = (l, t) => l >= 6 && t >= 6 && l + S2 <= innerWidth - 6 && t + S2 <= innerHeight - 6 && !(l < finger.r && l + S2 > finger.l && t < finger.b && t + S2 > finger.t);
+    const cands = [[x - S2 / 2, y - S2 - 48], [x - S2 / 2 + side * 50, y - S2 - 48], [x + side * 40 + (side < 0 ? -S2 : 0), y - S2 / 2 - 24], [x - side * 40 + (side > 0 ? -S2 : 0), y - S2 / 2 - 24]];
+    let pos = null;
+    for (const [l, t] of cands) { const l2 = Math.max(6, Math.min(innerWidth - S2 - 6, l)), t2 = Math.max(6, t); if (ok(l2, t2)) { pos = [l2, t2]; break; } }
+    pos ||= [Math.max(6, Math.min(innerWidth - S2 - 6, x - S2 / 2)), Math.max(6, y - S2 - 48)];
+    lp.style.left = pos[0] + 'px'; lp.style.top = pos[1] + 'px';
+    clone.style.transform = `translate(${S2 / 2 - (c + 0.5) * cs * Z}px, ${S2 / 2 - (r + 0.5) * cs * Z}px) scale(${Z})`;
+    if (a.r === r && a.c === c) return;
+    a.r = r; a.c = c;
+    const free = S.g.b[r][c] === null, mineCls = S.me === S.g.first ? 's0' : 's1';
+    for (const el of [board, clone]) {
+      el.querySelectorAll('.ghost').forEach(x2 => x2.remove());
+      el.querySelectorAll('.sq.aim').forEach(x2 => x2.classList.remove('aim'));
+      const sq = el.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+      if (!sq) continue;
+      sq.classList.add('aim');
+      if (free) sq.insertAdjacentHTML('beforeend', `<span class="stone ghost ${mineCls}"></span>`);
+    }
+    lp.classList.toggle('no', !free);
+    haptic('selectionChanged');
+  }
+  addEventListener('pointermove', e => {
+    if (!gAim || e.pointerId !== gAim.id) return;
+    if (!gAim.active && Math.hypot(e.clientX - gAim.x, e.clientY - gAim.y) > 8) { clearTimeout(gAim.t); gStart(); }
+    if (gAim.active) gMove(e.clientX, e.clientY);
+  }, { passive: true });
+  function gEnd(e, cancel) {
+    if (!gAim || (e && e.pointerId !== gAim.id)) return;
+    const a = gAim; gAim = null;
+    clearTimeout(a.t);
+    if (!a.active) return;
+    suppressClick = Date.now();
+    a.board.querySelectorAll('.ghost').forEach(x => x.remove());
+    a.board.querySelectorAll('.sq.aim').forEach(x => x.classList.remove('aim'));
+    a.lp.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 150 }).onfinish = () => a.lp.remove();
+    if (cancel || a.r === undefined || !myTurn()) return;
+    if (S.g.b[a.r][a.c] !== null) { haptic('notificationOccurred', 'error'); return; }
+    const sq = a.board.querySelector(`[data-r="${a.r}"][data-c="${a.c}"]`);
+    if (sq) instant({ r: a.r, c: a.c, act: 'gm' }, sq);
+    mv({ r: a.r, c: a.c });
+  }
+  addEventListener('pointerup', e => gEnd(e, false));
+  addEventListener('pointercancel', e => gEnd(e, true));
 
   // ---------- Крапки ----------
   function renderDots() {
@@ -1658,7 +1788,7 @@
         'Хто перший потопив увесь флот суперника — той виграв.',
       ] },
     chess: {
-      fig: `<div class="fig-board chess">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const L = [[0, 1], [0, 3], [1, 0], [1, 4], [3, 0], [3, 4], [4, 1], [4, 3]].some(([a, b]) => a === r && b === c); return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${L ? 'target' : ''}" style="--i:${i % 8}">${i === 12 ? `<span class="piece w">♞︎</span>` : ''}</span>`; }).join('')}</div><small class="fig-cap">Кінь ходить буквою «Г» і перестрибує фігури</small>`,
+      fig: `<div class="fig-board chess">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const L = [[0, 1], [0, 3], [1, 0], [1, 4], [3, 0], [3, 4], [4, 1], [4, 3]].some(([a, b]) => a === r && b === c); return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${L ? 'target' : ''}" style="--i:${i % 8}">${i === 12 ? `${pieceHtml('w', 'n')}` : ''}</span>`; }).join('')}</div><small class="fig-cap">Кінь ходить буквою «Г» і перестрибує фігури</small>`,
       rules: [
         'Мета — поставити мат: король суперника під ударом, і йому нікуди втекти.',
         'Король — на одну клітинку в будь-який бік. Ферзь — скільки завгодно по прямих і діагоналях. Тура — по прямих. Слон — по діагоналях.',

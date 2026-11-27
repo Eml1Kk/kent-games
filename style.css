@@ -241,9 +241,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chess .sq.last { background: #FFE08A; } .chess .sq.dark.last { background: #F2B93B; }
 .chess .sq.sel { background: var(--sun); }
 .chess .sq.check { background: var(--tomato); }
-.piece { position: relative; font-size: min(9.4vw, 44px); line-height: 1; z-index: 1; font-family: 'Segoe UI Symbol', 'DejaVu Sans', 'Noto Sans Symbols 2', sans-serif; }
-.piece.w { color: #fff; -webkit-text-stroke: 1.6px var(--ink); paint-order: stroke fill; text-shadow: 0 2px 0 rgba(15, 8, 40, .35); }
-.piece.b { color: var(--ink); text-shadow: 0 2px 0 rgba(255, 255, 255, .25); }
+.piece { position: relative; z-index: 1; display: block; width: 88%; aspect-ratio: 1; }
+/* шахові фігури — власні SVG: заливка, чорнильний контур і контрастна деталь */
+.piece svg { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 1.5px 0 rgba(15, 8, 40, .35)); }
+.piece .pf { stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; }
+.piece .pd { fill: none; stroke-width: 2.2; stroke-linecap: round; }
+.piece.w .pf { fill: #FFF8EA; } .piece.w .pd { stroke: var(--ink); } .piece.w .pe { fill: var(--ink); }
+.piece.b .pf { fill: #2A1D5C; } .piece.b .pd { stroke: #FFF1D6; } .piece.b .pe { fill: #FFF1D6; }
 
 .checkers .sq { background: #FFE7A6; } .checkers .sq.dark { background: #7A4BD1; }
 .checkers .sq.last { box-shadow: inset 0 0 0 100px rgba(255, 200, 61, .45); }
@@ -283,6 +287,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .stone.lastmv { box-shadow: 0 0 0 2.5px var(--cream); }
 .stone.win { background: var(--sun); }
 .stone.winpop { animation: winPop .5s var(--pop) both; animation-delay: calc(var(--i) * 110ms + .5s); }
+/* «5 в ряд»: приціл — менша лупа, клітинка під прицілом і напівпрозорий камінь, куди ляже хід */
+.gomoku .board { touch-action: none; }
+.gomoku .sq.aim { background: rgba(255, 255, 255, .45); }
+.stone.ghost { opacity: .55; border-style: dashed; animation: none; }
+.loupe.small { width: 104px; height: 104px; border-width: 3px; }
+.loupe.small .cross { width: 22px; height: 22px; }
+.loupe.small .cross::before { top: -7px; bottom: -7px; } .loupe.small .cross::after { left: -7px; right: -7px; }
+.loupe .lp-in .gomoku { position: absolute; inset: 0; }
 
 /* ---------- 4 в ряд ---------- */
 .c4 { position: relative; background: var(--sky); border: 3px solid var(--ink); border-radius: 20px; padding: 8px; box-shadow: 0 6px 0 var(--ink); }
@@ -473,7 +485,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .promo > div { background: var(--panel); border: 3px solid var(--ink); border-radius: 22px; padding: 18px; box-shadow: 0 6px 0 var(--ink); text-align: center; }
 .promo h3 { font-size: 18px; margin-bottom: 12px; }
 .promo button { width: 64px; height: 64px; border-radius: 14px; background: #E9E0FF; border: 3px solid var(--ink); margin: 0 3px; }
-.promo .piece { font-size: 44px; }
+.promo .piece { width: 48px; margin: 0 auto; }
 .moves { margin-top: 10px; font-size: 13px; color: var(--cream-2); min-height: 18px; }
 
 #toast { position: fixed; left: 50%; bottom: calc(24px + env(safe-area-inset-bottom)); transform: translate(-50%, 30px); opacity: 0; background: var(--cream); color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 4px 0 var(--ink); padding: 10px 16px; border-radius: 14px; font-weight: 600; z-index: 30; transition: .25s var(--pop); pointer-events: none; max-width: 90vw; text-align: center; }
@@ -548,7 +560,9 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes drop { 0% { transform: translateY(-120vh) rotate(8deg); } 100% { transform: rotate(-4deg); } }
 @keyframes emoIn { from { transform: scale(0) rotate(-40deg); } }
 @keyframes emoSad { 0% { transform: translateY(-30px); opacity: 0; } 50% { transform: translateY(6px) rotate(-10deg); opacity: 1; } 75% { transform: rotate(8deg); } 100% { transform: none; } }
-.result .stamp { animation: stamp .5s var(--pop) .2s both; }
+/* --hold: табличка результату чекає, поки дограє фінальна анімація ходу */
+.result .stamp { animation: stamp .5s var(--pop) calc(.2s + var(--hold, 0ms)) both; }
+.result .why, .result .wait, .result .row { animation: fadeIn .3s ease-out calc(.45s + var(--hold, 0ms)) both; }
 
 /* ---------- Як грати ---------- */
 #sheet { position: fixed; inset: 0; z-index: 70; }
@@ -588,7 +602,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .fig-board { display: grid; width: 190px; border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; }
 .fig-board.chess { grid-template: repeat(5, 1fr) / repeat(5, 1fr); }
 .fig-board .sq { aspect-ratio: 1; }
-.fig-board.chess .piece { font-size: 30px; animation: pickUp .5s ease-in-out infinite alternate; }
+.fig-board.chess .piece { width: 82%; animation: pickUp .5s ease-in-out infinite alternate; }
 .fig-board.chess .sq.target::after { animation: tgPulse 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 120ms); }
 @keyframes tgPulse { 0%, 100% { transform: scale(.6); } 50% { transform: scale(1.15); } }
 .fig-board.ck4 { grid-template: repeat(4, 36px) / repeat(4, 36px); width: auto; }
