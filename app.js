@@ -527,10 +527,35 @@
       { duration: opts.dur || 450, delay: opts.delay || 0, easing: opts.ease || 'cubic-bezier(.5,0,.75,0)', fill: 'both' });
     anim.onfinish = () => g.remove();
   }
+  // Добір із колоди: карта сходить із колоди сорочкою догори, по дузі летить у руку
+  // і на півдорозі перевертається лицем. До старту (затримка) лежить на колоді рубашкою.
+  // Політ запам'ятовуємо: якщо екран перемалюється посеред польоту (бот відповів одразу),
+  // нова карта продовжить той самий політ з того ж місця (від'ємна затримка), а не виринатиме лицем.
+  const DEAL_MS = 560, DEAL_EASE = 'cubic-bezier(.33,.75,.35,1)', deals = {};
+  function dealIn(el, from, delay) {
+    // «Зменшити рух» у системі: без польоту, карта м'яко проявляється на своєму місці
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return void el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, delay: Math.max(0, delay), fill: 'backwards' });
+    const dur = DEAL_MS;
+    deals[el.dataset.fid] = { from, at: performance.now() + delay, dur };
+    const c = center(el), dx = from.x - c.x, dy = from.y - c.y;
+    const s = from.w && el.offsetWidth ? from.w / el.offsetWidth : 1, base = baseTf(el), P = 'perspective(600px)';
+    const cover = document.createElement('span');
+    cover.className = 'cover';
+    el.appendChild(cover);
+    el.animate([
+      { transform: `translate(${dx}px, ${dy}px) scale(${s}) ${P} rotateY(180deg)`, zIndex: 40 },
+      { transform: `translate(${dx * 0.42}px, ${dy * 0.42 - 34}px) scale(${(s + 1) / 2 * 1.12}) ${P} rotateY(90deg) rotate(-4deg)`, zIndex: 40, offset: 0.5 },
+      { transform: `${base} ${P} rotateY(0deg)`, zIndex: 40 },
+    ], { duration: dur, delay, easing: DEAL_EASE, fill: 'backwards' });
+    // той самий easing, що й у польоту, — інакше сорочка зникне не в момент, коли карта стає ребром
+    cover.animate([{ opacity: 1 }, { opacity: 1, offset: 0.5 }, { opacity: 0, offset: 0.5 }, { opacity: 0 }], { duration: dur, delay, easing: DEAL_EASE, fill: 'both' })
+      .onfinish = () => cover.remove();
+  }
   function animateDurak(before, fresh) {
     const g = S.g, pg = prev.g;
     const deck = $app.querySelector('.deck'), oppHand = $app.querySelector('.opp-hand'), pileEl = $app.querySelector('.bito');
-    const deckPt = deck && center(deck.querySelector('.card.back, .trump, .suit-only') || deck), oppPt = oppHand && center(oppHand);
+    // карти беремо з верху колоди (сорочка), а не з козиря під нею
+    const deckPt = deck && center(deck.querySelector('.card.back') || deck.querySelector('.trump, .suit-only') || deck), oppPt = oppHand && center(oppHand);
     const drop = ui.dropFrom || {}; ui.dropFrom = null;
     const now = new Set([...$app.querySelectorAll('[data-fid]')].map(e => e.dataset.fid));
     const takerIsOpp = fresh && g.log === 'take' && g.attacker === S.me && pg && pg.table.length && !g.table.length;
@@ -552,7 +577,12 @@
     }
     let deal = 0, oppDeal = 0;
     $app.querySelectorAll('[data-fid]').forEach(el => {
-      const id = el.dataset.fid;
+      const id = el.dataset.fid, dl = deals[id];
+      if (dl) {
+        const left = dl.at + dl.dur - performance.now();
+        if (left > 0 && el.closest('.my-hand')) return dealIn(el, dl.from, dl.at - performance.now());
+        delete deals[id];
+      }
       if (drop[id]) return flyFrom(el, drop[id], { dur: 240 });
       const old = before.get(id);
       if (old) return flyFrom(el, old, { dur: fresh ? 420 : 200 });
@@ -563,7 +593,7 @@
         if (deckPt) return flyFrom(el, { ...deckPt, w: 50 }, { delay: 300 + 90 * oppDeal++ + (gone ? arriveAt - 300 : 0), rot: 90, dur: 440 });
         return;
       }
-      if (el.closest('.my-hand') && deckPt) return flyFrom(el, { ...deckPt, w: 50 }, { delay: 90 * deal++ + (gone ? arriveAt - 200 : 0), rot: -90, dur: 480 });
+      if (el.closest('.my-hand') && deckPt) return dealIn(el, { ...deckPt, w: 50 }, 110 * deal++ + (gone ? arriveAt - 200 : 0));
       if (el.closest('.pairs') && oppPt) return flyFrom(el, { ...oppPt, w: 42 }, { rot: 14, dur: 420 });
     });
     if (deal || oppDeal || gone) sfx.play('card');
@@ -1265,7 +1295,7 @@
   const rank = c => parseInt(c, 10), suit = c => c.slice(-1);
   const red = c => suit(c) === 'H' || suit(c) === 'D';
   const beats = (d, a) => (suit(d) === suit(a) && rank(d) > rank(a)) || (suit(d) === S.g.trump && suit(a) !== S.g.trump);
-  // Обличчя карти: великий кутовий індекс (фігури — у кольоровій плашці, щоб В/Д/К/Т не плутались) і емблема в центрі
+  // Обличчя карти: великий кутовий індекс і велика масть або портрет
   const COURT = { 11: ['jack', 'cap', 'валет'], 12: ['queen', 'tiara', 'дама'], 13: ['king', 'crown', 'король'], 14: ['ace', null, 'туз'] };
   // Масті малюємо SVG — однаково на iPhone, Android і ПК (символи ♠♥ в різних шрифтах стрибали)
   const SUIT_PATH = {
@@ -1279,7 +1309,7 @@
   const CI = '#0F0828', SKIN = '#FFD9B8';
   function courtSvg(kind, su) {
     const red = su === 'H' || su === 'D';
-    const robe = red ? '#FF5B4F' : '#4FA3FF', robe2 = '#FFC83D', acc = red ? '#4FA3FF' : '#FF5B4F';
+    const robe = red ? '#E8453A' : '#3B3482', robe2 = '#FFC83D', acc = red ? '#3B3482' : '#E8453A';
     const L = `stroke="${CI}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
     const face = `<circle cx="20" cy="19.5" r="6.4" fill="${SKIN}" ${L}/><circle cx="17.7" cy="19.6" r=".85" fill="${CI}"/><circle cx="22.3" cy="19.6" r=".85" fill="${CI}"/><circle cx="16.4" cy="22" r="1.1" fill="#FF7BC5" opacity=".55"/><circle cx="23.6" cy="22" r="1.1" fill="#FF7BC5" opacity=".55"/>`;
     const body = (collar) => `<path d="M3.5 42C4.5 33.5 10.5 29.5 20 29.5s15.5 4 16.5 12.5z" fill="${robe}" ${L}/>${collar}`;
@@ -1299,16 +1329,15 @@
       body(`<path d="M11.5 31.6c2 1.8 3.4 1.8 4.3 0 .9 1.8 3.3 1.8 4.2 0 .9 1.8 3.3 1.8 4.2 0 .9 1.8 2.3 1.8 4.3 0-1.4 3.4-4.4 5-8.5 5s-7.1-1.6-8.5-5z" fill="#FFF1D6" ${L}/><circle cx="20" cy="39.3" r="1.6" fill="${robe2}" ${L} stroke-width="1"/>`) +
       `<circle cx="13.6" cy="22" r="2.6" fill="#8A5530" ${L}/><circle cx="26.4" cy="22" r="2.6" fill="#8A5530" ${L}/>` + face +
       `<path d="M26.5 11.5c3-4.5 6-6.5 8.5-7-1 3.5-3.4 6.4-7 8.2z" fill="#FFF1D6" ${L}/><path d="M11.8 15.5c-.4-6.6 16.8-6.6 16.4 0z" fill="${acc}" ${L}/><path d="M11.4 15.5h17.2" ${L} stroke-width="2"/>`;
-    const tag = `<g transform="translate(1.6 1.6) scale(.27)" fill="${red ? '#FF5B4F' : CI}">${SUIT_PATH[su]}</g>`;
-    const top = `<g><g transform="translate(20 42) scale(1.12) translate(-20 -42)">${half}</g>${tag}</g>`;
-    return `<svg class="fig-court" viewBox="0 0 40 84" aria-hidden="true"><g><g>${top}</g><g transform="rotate(180 20 42)">${top}</g></g><path d="M0 42h40" stroke="${CI}" stroke-width="1.4"/></svg>`;
+    const top = `<g transform="translate(20 42) scale(1.12) translate(-20 -42)">${half}</g>`;
+    return `<svg class="fig-court" viewBox="0 0 40 84" aria-hidden="true"><g><g>${top}</g><g transform="rotate(180 20 42)">${top}</g></g></svg>`;
   }
   function cardFace(rk, su) {
     const r = RN[rk] || rk, s = suitSvg(su), ct = COURT[rk];
     const mid = !ct ? `<span class="pip">${s}</span>`
       : ct[1] ? courtSvg(ct[0], su)
       : `<span class="ace"><span class="ace-s">${s}</span></span>`;
-    const ix = `<span class="ix ${ct ? 'rk-' + ct[0] : ''}"><b>${r}</b><i>${s}</i></span>`;
+    const ix = `<span class="ix"><b class="${String(r).length > 1 ? 'two' : ''}">${r}</b><i>${s}</i></span>`;
     return { cls: `${su === 'H' || su === 'D' ? 'red' : ''} ${ct ? 'court ' + ct[0] : ''}`, html: `${ix}<span class="mid">${mid}</span>`, label: `${ct ? ct[2] : r} ${({ S: 'піки', C: 'хрести', H: 'черви', D: 'бубни' })[su]}` };
   }
   function cardHtml(c, extra = '', attrs = '') {
@@ -1549,7 +1578,7 @@
         <div class="fd"><div class="fd-pair">${mc(13, 'S')}${mc(6, 'D', 'beat trumpy')}</div><small>козир б’є будь-яку</small></div>
       </div>`,
       rules: [
-        'Колода 36 карт: від шістки до туза. Фігури підписані літерою в кольоровій плашці: В — валет, Д — дама, К — король, Т — туз.',
+        'Колода 36 карт: від шістки до туза. Фігури підписані літерою: В — валет, Д — дама, К — король, Т — туз.',
         'Кожному по 6 карт. Остання карта колоди лежить відкрита — її масть козирна.',
         'Хто ходить, кладе карту. Той, кого атакують, б’є її старшою картою тієї ж масті або козирем.',
         'Підкидати можна карти того ж номіналу, що вже є на столі: до 6 карт і не більше, ніж є в руці в того, хто відбивається.',

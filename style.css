@@ -415,34 +415,29 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   position: relative; color: var(--ink); box-shadow: 0 3px 0 var(--ink);
   transition: transform .18s var(--pop);
 }
-/* кутовий індекс: номінал і масть; у фігур і туза номінал у кольоровій плашці.
+/* кутовий індекс: номінал і масть; масть велика по центру, у фігур — портрет.
    Більше нічого в куті — щоб у руці, де карти перекривають одна одну, було видно головне */
 .card .su { display: block; }
-.card .ix { position: absolute; left: calc(var(--w) * .06); top: calc(var(--w) * .06); display: flex; flex-direction: column; align-items: center; gap: calc(var(--w) * .03); min-width: calc(var(--w) * .28); pointer-events: none; }
-.card .ix b { display: block; font: 800 calc(var(--w) * .3)/1 var(--display); letter-spacing: -.04em; padding: calc(var(--w) * .04) calc(var(--w) * .045) calc(var(--w) * .03); border-radius: calc(var(--w) * .07); }
-.card .ix .su { width: calc(var(--w) * .2); height: calc(var(--w) * .2); }
-.card .ix.rk-jack b { background: var(--sky); color: var(--ink); }
-.card .ix.rk-queen b { background: var(--gum); color: var(--ink); }
-.card .ix.rk-king b { background: var(--sun); color: var(--ink); }
-.card .ix.rk-ace b { background: var(--ink); color: #FFFDF7; }
-.card .mid { position: absolute; left: calc(var(--w) * .34); right: calc(var(--w) * .08); top: calc(var(--w) * .36); bottom: calc(var(--w) * .1); display: grid; place-items: center; pointer-events: none; }
-.card .pip { display: block; width: calc(var(--w) * .46); height: calc(var(--w) * .46); } .card .pip .su { width: 100%; height: 100%; }
-.card.court:not(.ace) .mid { left: calc(var(--w) * .34); right: calc(var(--w) * .06); top: calc(var(--w) * .06); bottom: calc(var(--w) * .06); border: calc(var(--w) * .03) solid var(--ink); border-radius: calc(var(--w) * .1); overflow: hidden; }
+.card .ix { position: absolute; left: calc(var(--w) * .06); top: calc(var(--w) * .07); width: calc(var(--w) * .26); display: flex; flex-direction: column; align-items: flex-start; gap: calc(var(--w) * .03); pointer-events: none; }
+.card .ix b { display: block; font: 800 calc(var(--w) * .27)/1 var(--display); letter-spacing: -.05em; white-space: nowrap; }
+/* «10» — тієї ж висоти, що й інші номінали, лише стиснута по ширині, щоб не вилазила за край */
+.card .ix b.two { letter-spacing: -.09em; transform: scaleX(.8); transform-origin: 0 50%; }
+.card .ix .su { width: calc(var(--w) * .17); height: calc(var(--w) * .17); }
+.card .mid { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.card .pip { display: block; width: calc(var(--w) * .44); height: calc(var(--w) * .44); } .card .pip .su { width: 100%; height: 100%; }
+.card.court:not(.ace) .mid { inset: calc(var(--w) * .07) calc(var(--w) * .07) calc(var(--w) * .07) calc(var(--w) * .33); }
 .card .fig-court { display: block; width: 100%; height: 100%; }
-.card.jack .mid { background: #DCEBFF; }
-.card.queen .mid { background: #FFE2F1; }
-.card.king .mid { background: #FFF0C2; }
-.card .emb { display: grid; justify-items: center; gap: calc(var(--w) * .03); }
-.card .emb .ico { width: calc(var(--w) * .4); height: auto; display: block; }
-.card .emb-s .su { width: calc(var(--w) * .18); height: calc(var(--w) * .18); }
-.card .ace { display: grid; place-items: center; width: calc(var(--w) * .5); aspect-ratio: 1; border-radius: 50%; border: calc(var(--w) * .03) solid currentColor; }
-.card .ace-s .su { width: calc(var(--w) * .28); height: calc(var(--w) * .28); }
+.card .ace { display: grid; place-items: center; }
+/* туз: одна велика масть; трохи вниз і вправо, щоб не налазила на кутовий індекс */
+.card.ace .mid { inset: calc(var(--w) * .14) 0 0 calc(var(--w) * .1); }
+.card .ace-s .su { width: calc(var(--w) * .55); height: calc(var(--w) * .55); }
+/* сорочка, яка накриває карту, поки вона летить із колоди, і зникає на півдорозі перевороту */
+.card .cover { position: absolute; inset: -2.5px; border-radius: inherit; border: 2.5px solid var(--ink); background: var(--tomato) repeating-linear-gradient(45deg, rgba(15, 8, 40, .22) 0 3px, transparent 3px 8px); pointer-events: none; z-index: 2; }
 .fig-courts { display: flex; gap: 10px; justify-content: center; }
 .fig-courts figure { margin: 0; display: grid; justify-items: center; gap: 6px; }
 .fig-courts figcaption { font: 600 11px/1 var(--sans); color: var(--cream-2); }
 .fig-courts .card { --w: 60px; }
 .card.red { color: #E23A2F; }
-.card.trumpy::before { content: ''; position: absolute; right: 4px; top: 4px; width: calc(var(--w) * .16); height: calc(var(--w) * .16); border-radius: 50%; background: var(--sun); border: 2px solid var(--ink); }
 .card.back { --w: 42px; background: var(--tomato); background-image: repeating-linear-gradient(45deg, rgba(15, 8, 40, .22) 0 3px, transparent 3px 8px); }
 .opp-hand .card + .card { margin-left: -24px; }
 .table-zone { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: start; margin: 14px 0 8px; min-height: 120px; }
