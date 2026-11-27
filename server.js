@@ -250,6 +250,12 @@ setInterval(() => {
 
 server.listen(PORT, () => console.log(`Гра запущена: ${PUBLIC_URL}  (порт ${PORT})`));
 
+// Безкоштовний Render засинає через 15 хв без вхідного трафіку, і перший вхід потім триває ~хвилину.
+// Раз на 10 хв стукаємо самі собі через публічну адресу — це рахується як вхідний запит.
+if (process.env.RENDER_EXTERNAL_URL && !process.env.NO_KEEPALIVE) {
+  setInterval(() => { fetch(`${PUBLIC_URL}/health`).catch(() => {}); }, 10 * 60 * 1000).unref();
+}
+
 // ---------- Бот ----------
 if (!BOT_TOKEN) {
   console.log('BOT_TOKEN не задано — працює лише веб-версія (зручно для тестів у браузері).');

@@ -20,10 +20,10 @@
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { margin: 0; min-height: 100%; }
+/* крапковий фон — окремий шар, який не перемальовується під кожною анімацією */
+body::before { content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none; background-image: radial-gradient(rgba(182, 156, 255, .13) 1.5px, transparent 1.6px); background-size: 22px 22px; transform: translateZ(0); }
 body {
   background: var(--night);
-  background-image: radial-gradient(rgba(182, 156, 255, .13) 1.5px, transparent 1.6px);
-  background-size: 22px 22px;
   color: var(--cream);
   font: 400 15px/1.45 var(--sans);
   overscroll-behavior: none;
@@ -174,8 +174,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .status.mine h3 { color: var(--c); }
 .status .hint { font-size: 14px; color: var(--cream-2); }
 .status:not(.mine) .pulse { background: rgba(255, 241, 214, .18); animation: none; }
-.status .pulse { width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; box-shadow: 0 0 0 0 var(--c); animation: pulse 1.4s infinite; animation-delay: var(--ph1400, 0s); }
-@keyframes pulse { 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.status .pulse { position: relative; width: 12px; height: 12px; border-radius: 50%; background: var(--c); flex: none; }
+/* хвиля від крапки — лише transform/opacity, щоб не перемальовувати кадр щоразу (iPhone) */
+.status.mine .pulse::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--c); animation: pulse 1.4s ease-out infinite; animation-delay: var(--ph1400, 0s); }
+@keyframes pulse { 0% { transform: scale(1); opacity: .7; } 70%, 100% { transform: scale(2.7); opacity: 0; } }
 
 .tray { background: var(--panel); border: 3px solid var(--ink); border-radius: 24px; padding: 12px; box-shadow: 0 6px 0 var(--ink); }
 
@@ -230,7 +232,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sq.target::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: var(--ink); opacity: .35; animation: dotIn .22s var(--pop) both; }
 @keyframes dotIn { from { transform: scale(0); } }
 .sq.sel .piece, .sq.sel .chk { animation: pickUp .2s var(--pop) both; }
-@keyframes pickUp { to { transform: translateY(-5px) scale(1.14); filter: drop-shadow(0 6px 0 rgba(15, 8, 40, .35)); } }
+@keyframes pickUp { to { transform: translateY(-5px) scale(1.14); } }
 .piece.mated { display: inline-block; animation: topple .7s cubic-bezier(.5,0,.3,1.4) .5s both; }
 @keyframes topple { to { transform: rotate(90deg) translateX(6px); opacity: .55; } }
 .sq.target.occupied::after { width: 88%; height: 88%; background: transparent; border: 4px solid var(--ink); }
@@ -240,8 +242,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .chess .sq.sel { background: var(--sun); }
 .chess .sq.check { background: var(--tomato); }
 .piece { position: relative; font-size: min(9.4vw, 44px); line-height: 1; z-index: 1; font-family: 'Segoe UI Symbol', 'DejaVu Sans', 'Noto Sans Symbols 2', sans-serif; }
-.piece.w { color: #fff; -webkit-text-stroke: 1.6px var(--ink); paint-order: stroke fill; filter: drop-shadow(0 2px 0 rgba(15, 8, 40, .35)); }
-.piece.b { color: var(--ink); filter: drop-shadow(0 2px 0 rgba(255, 255, 255, .25)); }
+.piece.w { color: #fff; -webkit-text-stroke: 1.6px var(--ink); paint-order: stroke fill; text-shadow: 0 2px 0 rgba(15, 8, 40, .35); }
+.piece.b { color: var(--ink); text-shadow: 0 2px 0 rgba(255, 255, 255, .25); }
 
 .checkers .sq { background: #FFE7A6; } .checkers .sq.dark { background: #7A4BD1; }
 .checkers .sq.last { box-shadow: inset 0 0 0 100px rgba(255, 200, 61, .45); }
@@ -413,27 +415,27 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
   position: relative; color: var(--ink); box-shadow: 0 3px 0 var(--ink);
   transition: transform .18s var(--pop);
 }
-/* кутовий індекс: номінал і масть; у фігур і туза номінал у кольоровій плашці */
-.card .ix { position: absolute; left: calc(var(--w) * .05); top: calc(var(--w) * .05); display: flex; flex-direction: column; align-items: center; gap: calc(var(--w) * .015); min-width: calc(var(--w) * .3); pointer-events: none; }
-.card .ix b { display: block; font: 800 calc(var(--w) * .29)/1 var(--display); letter-spacing: -.03em; padding: calc(var(--w) * .035) calc(var(--w) * .04) calc(var(--w) * .025); border-radius: calc(var(--w) * .07); }
-.card .ix i { font: 400 calc(var(--w) * .25)/1 var(--sans); font-style: normal; }
+/* кутовий індекс: номінал і масть; у фігур і туза номінал у кольоровій плашці.
+   Більше нічого в куті — щоб у руці, де карти перекривають одна одну, було видно головне */
+.card .su { display: block; }
+.card .ix { position: absolute; left: calc(var(--w) * .06); top: calc(var(--w) * .06); display: flex; flex-direction: column; align-items: center; gap: calc(var(--w) * .03); min-width: calc(var(--w) * .28); pointer-events: none; }
+.card .ix b { display: block; font: 800 calc(var(--w) * .3)/1 var(--display); letter-spacing: -.04em; padding: calc(var(--w) * .04) calc(var(--w) * .045) calc(var(--w) * .03); border-radius: calc(var(--w) * .07); }
+.card .ix .su { width: calc(var(--w) * .2); height: calc(var(--w) * .2); }
 .card .ix.rk-jack b { background: var(--sky); color: var(--ink); }
 .card .ix.rk-queen b { background: var(--gum); color: var(--ink); }
 .card .ix.rk-king b { background: var(--sun); color: var(--ink); }
 .card .ix.rk-ace b { background: var(--ink); color: #FFFDF7; }
-.card .ix2 { display: none; left: auto; top: auto; right: calc(var(--w) * .05); bottom: calc(var(--w) * .05); transform: rotate(180deg); }
-.my-hand .card .ix2, .fig-courts .card .ix2, .hand-fan .card .ix2 { display: flex; }
-.card .mid { position: absolute; left: calc(var(--w) * .3); right: calc(var(--w) * .1); top: calc(var(--w) * .18); bottom: calc(var(--w) * .18); display: grid; place-items: center; pointer-events: none; }
-.card .pip { font: 400 calc(var(--w) * .5)/1 var(--sans); }
+.card .mid { position: absolute; left: calc(var(--w) * .34); right: calc(var(--w) * .08); top: calc(var(--w) * .36); bottom: calc(var(--w) * .1); display: grid; place-items: center; pointer-events: none; }
+.card .pip { display: block; width: calc(var(--w) * .46); height: calc(var(--w) * .46); } .card .pip .su { width: 100%; height: 100%; }
 .card.court:not(.ace) .mid { border: calc(var(--w) * .03) solid var(--ink); border-radius: calc(var(--w) * .1); }
-.card.jack .mid { background: rgba(79, 163, 255, .22); }
-.card.queen .mid { background: rgba(255, 123, 197, .22); }
-.card.king .mid { background: rgba(255, 200, 61, .3); }
-.card .emb { display: grid; justify-items: center; gap: calc(var(--w) * .02); }
-.card .emb .ico { width: calc(var(--w) * .44); height: auto; display: block; }
-.card .emb-s { font: 400 calc(var(--w) * .22)/1 var(--sans); }
-.card .ace { display: grid; place-items: center; width: calc(var(--w) * .56); aspect-ratio: 1; border-radius: 50%; border: calc(var(--w) * .03) solid currentColor; box-shadow: inset 0 0 0 calc(var(--w) * .04) #FFFDF7, inset 0 0 0 calc(var(--w) * .07) currentColor; }
-.card .ace-s { font: 400 calc(var(--w) * .34)/1 var(--sans); }
+.card.jack .mid { background: #DCEBFF; }
+.card.queen .mid { background: #FFE2F1; }
+.card.king .mid { background: #FFF0C2; }
+.card .emb { display: grid; justify-items: center; gap: calc(var(--w) * .03); }
+.card .emb .ico { width: calc(var(--w) * .4); height: auto; display: block; }
+.card .emb-s .su { width: calc(var(--w) * .18); height: calc(var(--w) * .18); }
+.card .ace { display: grid; place-items: center; width: calc(var(--w) * .5); aspect-ratio: 1; border-radius: 50%; border: calc(var(--w) * .03) solid currentColor; }
+.card .ace-s .su { width: calc(var(--w) * .28); height: calc(var(--w) * .28); }
 .fig-courts { display: flex; gap: 10px; justify-content: center; }
 .fig-courts .card { --w: 58px; }
 .card.red { color: #E23A2F; }
@@ -445,7 +447,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .deck .trump { position: absolute; left: 18px; top: 10px; transform: rotate(90deg); --w: 50px; }
 .deck .back { position: absolute; left: 0; top: 10px; --w: 50px; }
 .deck .count { position: absolute; left: 0; top: 104px; font: 700 12px/1.2 var(--display); white-space: nowrap; }
-.deck .suit-only { width: 56px; height: 72px; display: grid; place-items: center; font-size: 38px; background: rgba(15, 8, 40, .25); border-radius: 12px; margin-top: 10px; }
+.deck .suit-only { width: 56px; height: 72px; display: grid; place-items: center; font-size: 38px; } .deck .suit-only .su { width: 34px; height: 34px; } .deck .suit-only { background: rgba(15, 8, 40, .25); border-radius: 12px; margin-top: 10px; }
 .pairs { display: flex; flex-wrap: wrap; gap: 4px; min-height: 100px; align-items: flex-start; }
 .pair { position: relative; width: 60px; height: 100px; }
 .pair .card { --w: 50px; position: absolute; left: 0; top: 0; }
@@ -650,9 +652,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .sea-rows { grid-template-rows: repeat(10, 1fr); padding: 3px 0; justify-items: end; align-items: center; }
 .sea-cols span { text-align: center; }
 .sea { position: relative; }
-.shipm { position: relative; z-index: 1; pointer-events: none; display: block; min-width: 0; min-height: 0; filter: drop-shadow(0 2px 0 rgba(15, 8, 40, .55)); }
-.shipm svg { position: absolute; inset: 15% 3%; width: auto; height: auto; display: block; overflow: visible; }
-.shipm.v svg { inset: 3% 15%; }
+/* Safari не розтягує SVG через inset (бере «рідний» розмір 300×150) — тому явні width/height */
+.shipm { position: relative; z-index: 1; pointer-events: none; display: block; min-width: 0; min-height: 0; overflow: visible; }
+.shipm svg { position: absolute; left: 3%; top: 14%; width: 94%; height: 72%; display: block; overflow: visible; }
+.shipm.v svg { left: 14%; top: 3%; width: 72%; height: 94%; }
 .shipm.wreck { filter: none; opacity: .92; }
 .shipm.ghost { opacity: .55; }
 .shipm.pvm { z-index: 3; }

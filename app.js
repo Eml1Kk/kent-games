@@ -435,7 +435,9 @@
     if (prevSeat === +cur.dataset.seat) return;
     if (old) {
       const o = box(old);
-      pill.animate([{ left: o.left + 'px', width: o.width + 'px' }, { left: b.left + 'px', width: b.width + 'px' }], { duration: 460, easing: 'cubic-bezier(.34,1.25,.64,1)' });
+      // лише transform — на iPhone анімація left/width перераховує розкладку кожен кадр
+      pill.style.transformOrigin = '0 50%';
+      pill.animate([{ transform: `translateX(${o.left - b.left}px) scaleX(${o.width / b.width})` }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.34,1.25,.64,1)' });
       cur.animate([{ color: '#FFF1D6' }, { color: '#0F0828' }], { duration: 260, delay: 160, easing: 'ease-out', fill: 'backwards' });
       old.animate([{ color: '#0F0828' }, { color: '#FFF1D6' }], { duration: 220, easing: 'ease-out' });
       cur.querySelector('.ava')?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18)' }, { transform: 'scale(1)' }], { duration: 380, delay: 260, easing: 'ease-out' });
@@ -1265,13 +1267,21 @@
   const beats = (d, a) => (suit(d) === suit(a) && rank(d) > rank(a)) || (suit(d) === S.g.trump && suit(a) !== S.g.trump);
   // Обличчя карти: великий кутовий індекс (фігури — у кольоровій плашці, щоб В/Д/К/Т не плутались) і емблема в центрі
   const COURT = { 11: ['jack', 'cap', 'валет'], 12: ['queen', 'tiara', 'дама'], 13: ['king', 'crown', 'король'], 14: ['ace', null, 'туз'] };
+  // Масті малюємо SVG — однаково на iPhone, Android і ПК (символи ♠♥ в різних шрифтах стрибали)
+  const SUIT_PATH = {
+    S: '<path d="M12 1.8C9.2 5.6 3.6 8.8 3.6 13.6c0 2.6 2 4.6 4.6 4.6 1.3 0 2.4-.5 3.1-1.3-.3 2-1.1 3.6-2.5 5.3h6.4c-1.4-1.7-2.2-3.3-2.5-5.3.7.8 1.8 1.3 3.1 1.3 2.6 0 4.6-2 4.6-4.6 0-4.8-5.6-8-8.4-11.8z"/>',
+    H: '<path d="M12 21.6C5.2 16.4 2 12.6 2 8.6 2 5.5 4.3 3 7.3 3c2 0 3.7 1.1 4.7 2.8C13 4.1 14.7 3 16.7 3 19.7 3 22 5.5 22 8.6c0 4-3.2 7.8-10 13z"/>',
+    D: '<path d="M12 1.4l8.2 10.6L12 22.6 3.8 12z"/>',
+    C: '<circle cx="12" cy="6.8" r="4.6"/><circle cx="6.6" cy="13.6" r="4.6"/><circle cx="17.4" cy="13.6" r="4.6"/><path d="M10.4 12h3.2c.2 3.8 1.1 6.6 2.9 9.6H7.5c1.8-3 2.7-5.8 2.9-9.6z"/>',
+  };
+  const suitSvg = (su, cls = '') => `<svg class="su ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${SUIT_PATH[su]}</svg>`;
   function cardFace(rk, su) {
-    const r = RN[rk] || rk, s = SU[su] + VS, ct = COURT[rk];
+    const r = RN[rk] || rk, s = suitSvg(su), ct = COURT[rk];
     const mid = !ct ? `<span class="pip">${s}</span>`
       : ct[1] ? `<span class="emb">${ICON[ct[1]]}<span class="emb-s">${s}</span></span>`
       : `<span class="ace"><span class="ace-s">${s}</span></span>`;
     const ix = `<span class="ix ${ct ? 'rk-' + ct[0] : ''}"><b>${r}</b><i>${s}</i></span>`;
-    return { cls: `${su === 'H' || su === 'D' ? 'red' : ''} ${ct ? 'court ' + ct[0] : ''}`, html: `${ix}<span class="mid">${mid}</span>${ix.replace('class="ix', 'class="ix ix2')}`, label: `${ct ? ct[2] : r} ${({ S: 'піки', C: 'хрести', H: 'черви', D: 'бубни' })[su]}` };
+    return { cls: `${su === 'H' || su === 'D' ? 'red' : ''} ${ct ? 'court ' + ct[0] : ''}`, html: `${ix}<span class="mid">${mid}</span>`, label: `${ct ? ct[2] : r} ${({ S: 'піки', C: 'хрести', H: 'черви', D: 'бубни' })[su]}` };
   }
   function cardHtml(c, extra = '', attrs = '') {
     const f = cardFace(rank(c), suit(c));
@@ -1329,7 +1339,7 @@
       </div>`).join('') : `<span class="empty-table ${prev.g && prev.g !== S.g && prev.g.table && prev.g.table.length ? 'appear' : ''}">${g.attacker === S.me && !isOver() ? 'Ходи!' : 'Стіл чистий'}</span>`;
     const deck = g.deck
       ? `${g.trumpCard ? cardHtml(g.trumpCard, 'trump', `data-fid="${g.trumpCard}" tabindex="-1"`) : ''}${g.deck > 1 ? '<span class="card back"></span>' : ''}<span class="count">${g.deck} в колоді</span>`
-      : `<div class="suit-only" style="color:${g.trump === 'H' || g.trump === 'D' ? '#FF5B4F' : 'var(--cream)'}" aria-label="Козир">${SU[g.trump]}${VS}</div><span class="count" style="top:86px">козир</span>`;
+      : `<div class="suit-only" style="color:${g.trump === 'H' || g.trump === 'D' ? '#FF5B4F' : 'var(--cream)'}" aria-label="Козир">${suitSvg(g.trump)}</div><span class="count" style="top:86px">козир</span>`;
     const canAct = g.hand.some(durakPlayable);
     const hand = g.hand.map(c => {
       const ok = durakPlayable(c);
@@ -1689,9 +1699,21 @@
 
   // ---------- Події ----------
   const mv = (a, h = 'light') => { send({ t: 'move', a }); haptic('impactOccurred', h); };
+  // Швидкий тап: ігрові дії спрацьовують на відпусканні пальця, не чекаючи «click»
+  // (на iPhone click приходить із затримкою, через що анімація стартувала пізно)
+  const FAST = new Set(['ttt', 'chess', 'chk', 'c4', 'rv', 'gm', 'dot', 'rps', 'fire', 'dk-card', 'dk-target', 'dk', 'bs']);
+  let tapDown = null, fastTapAt = 0;
+  $app.addEventListener('pointerdown', e => {
+    const el = e.target.closest('[data-act]');
+    tapDown = el && e.isPrimary && FAST.has(el.dataset.act) ? { el, x: e.clientX, y: e.clientY, t: Date.now(), id: e.pointerId } : null;
+  }, true);
   document.addEventListener('click', e => {
     const el = e.target.closest('[data-act]');
     if (!el || !$app.contains(el)) return;
+    if (Date.now() - fastTapAt < 700 && FAST.has(el.dataset.act)) return; // уже оброблено швидким тапом
+    act(el);
+  });
+  function act(el) {
     const d = el.dataset;
     switch (d.act) {
       case 'create': if ($app.classList.contains('leaving')) break; leaveHome(el); send({ t: 'create', game: d.game, vsBot: ui.mode === 'bot', level: ui.level }); haptic('impactOccurred', 'medium'); break;
@@ -1724,7 +1746,7 @@
       case 'draw-decline': send({ t: 'draw-decline' }); break;
       case 'rematch': send({ t: 'rematch' }); break;
     }
-  });
+  }
   $app.addEventListener('submit', e => {
     e.preventDefault();
     const code = (e.target.code.value || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -1751,7 +1773,19 @@
     }
   }
 
+  // реєструється останнім: інші обробники pointerup (перетягування, приціл) уже відпрацювали
+  addEventListener('pointerup', e => {
+    const d = tapDown; tapDown = null;
+    if (!d || e.pointerId !== d.id) return;
+    if (Date.now() - d.t > 600 || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 12) return;
+    if (Date.now() - suppressClick < 60) return; // це був drag / приціл / поворот корабля
+    if (!d.el.isConnected || !$app.contains(d.el)) return;
+    fastTapAt = Date.now();
+    act(d.el);
+  });
+  addEventListener('pointercancel', () => { tapDown = null; });
+
   render();
   connect();
 })();
-// build 9
+// build 10
