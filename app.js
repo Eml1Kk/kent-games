@@ -252,11 +252,13 @@
     const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku };
     const st = status();
     const sameRoom = lastRoomId === S.room.id;
+    const fresh = !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
     const before = !reduced && sameRoom ? { cards: snapAttr('data-fid'), pieces: snapAttr('data-pk') } : null;
+    syncPhases();
     $app.innerHTML = `
       ${topBar()}
       ${versus()}
-      <div class="status ${st.mine ? 'mine' : ''}">${st.mine ? '<span class="pulse"></span>' : ''}<div><h3>${st.title || ''}</h3>${st.hint ? `<p class="hint">${st.hint}</p>` : ''}</div></div>
+      <div class="status ${st.mine ? 'mine' : ''}"><span class="pulse"></span><div class="st-text"><h3>${st.title || ''}</h3><p class="hint">${st.hint || ''}</p></div></div>
       ${R[game]()}
       ${offerBox()}
       ${isOver() ? resultBox() : actionsBox()}
@@ -265,75 +267,93 @@
     if (!sameRoom && !reduced) $app.querySelectorAll('.versus, .status, .tray, .felt, .c4, .bs-grids, .ttt, .my-hand, .actions').forEach((el, i) => el.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 380, delay: i * 50, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
     lastRoomId = S.room.id;
     if (before) {
-      if (game === 'durak') animateDurak(before.cards);
-      if (game === 'chess' || game === 'checkers') animatePieces(before.pieces);
-      if (st.mine && prev.g && prev.g.turn !== S.g.turn) $app.querySelector('.status h3')?.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1.08)' }, { transform: 'none', opacity: 1 }], { duration: 420, easing: 'ease-out' });
+      if (game === 'durak') animateDurak(before.cards, fresh);
+      if ((game === 'chess' || game === 'checkers') && fresh) animatePieces(before.pieces);
+      if (fresh && st.mine && prev.g.turn !== S.g.turn) $app.querySelector('.status h3')?.animate([{ transform: 'translateY(5px)', opacity: .35 }, { transform: 'none', opacity: 1 }], { duration: 240, easing: 'ease-out' });
     }
+    if (ui.dropGhost) { ui.dropGhost.remove(); ui.dropGhost = null; }
+    prev.g = S.g; // наступне локальне перемальовування вже не вважатиметься новим ходом
+  }
+
+  // Нескінченні анімації не починаються з нуля після кожного перемальовування
+  function syncPhases() {
+    const now = performance.now(), root = document.documentElement.style;
+    for (const d of [600, 1000, 1200, 1400, 2400]) root.setProperty(`--ph${d}`, `-${Math.round(now % d)}ms`);
   }
 
   // ---------- Анімації (FLIP) ----------
   let lastRoomId = null;
   const EASE = 'cubic-bezier(.2,.8,.2,1)';
+  // Запам'ятовуємо центр, справжній (неповернутий) розмір і поворот кожного елемента
   function snapAttr(attr) {
     const m = new Map();
-    $app.querySelectorAll(`[${attr}]`).forEach(el => m.set(el.getAttribute(attr), { r: el.getBoundingClientRect(), html: el.outerHTML, tf: getComputedStyle(el).transform }));
+    $app.querySelectorAll(`[${attr}]`).forEach(el => {
+      const r = el.getBoundingClientRect();
+      m.set(el.getAttribute(attr), { x: r.left + r.width / 2, y: r.top + r.height / 2, w: el.offsetWidth, h: el.offsetHeight, tf: baseTf(el), html: el.outerHTML });
+    });
     return m;
   }
-  const mid = r => ({ x: r.left + r.width / 2, y: r.top + r.height / 2 });
+  const center = el => { const r = el.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
   const baseTf = el => { const t = getComputedStyle(el).transform; return t && t !== 'none' ? t : ''; };
-  function flyFrom(el, fromRect, opts = {}) {
-    const r = el.getBoundingClientRect(), a = mid(fromRect), b = mid(r);
-    const dx = a.x - b.x, dy = a.y - b.y;
-    if (Math.abs(dx) < 1 && Math.abs(dy) < 1) return;
-    const s = fromRect.width && r.width ? fromRect.width / r.width : 1, base = baseTf(el);
-    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(${opts.rot || 0}deg) ${base}` }, { transform: base || 'none' }],
+  // from: { x, y, w, tf? } — звідки летить (центр, ширина, поворот)
+  function flyFrom(el, from, opts = {}) {
+    const c = center(el), dx = from.x - c.x, dy = from.y - c.y;
+    const s = from.w && el.offsetWidth ? from.w / el.offsetWidth : 1;
+    if (Math.abs(dx) < 0.5 && Math.abs(dy) < 0.5 && Math.abs(s - 1) < 0.01 && (from.tf || '') === baseTf(el)) return;
+    const base = baseTf(el), startTf = from.tf !== undefined ? from.tf : base;
+    el.animate([{ transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(${opts.rot || 0}deg) ${startTf}` }, { transform: base || 'none' }],
       { duration: opts.dur || 380, delay: opts.delay || 0, easing: EASE, fill: 'backwards' });
   }
-  function ghost(html, fromRect, toPoint, opts = {}) {
+  function ghost(v, toPoint, opts = {}) {
     const wrap = document.createElement('div');
-    wrap.innerHTML = html;
+    wrap.innerHTML = v.html;
     const g = wrap.firstElementChild;
-    Object.assign(g.style, { position: 'fixed', left: fromRect.left + 'px', top: fromRect.top + 'px', width: fromRect.width + 'px', height: fromRect.height + 'px', margin: 0, zIndex: 45, pointerEvents: 'none', transform: 'none' });
-    g.style.setProperty('--w', fromRect.width + 'px');
+    Object.assign(g.style, { position: 'fixed', left: (v.x - v.w / 2) + 'px', top: (v.y - v.h / 2) + 'px', width: v.w + 'px', height: v.h + 'px', margin: 0, zIndex: 45, pointerEvents: 'none', transition: 'none', transform: v.tf || 'none' });
+    g.style.setProperty('--w', v.w + 'px');
     document.body.appendChild(g);
-    const a = mid(fromRect), dx = toPoint ? toPoint.x - a.x : 0, dy = toPoint ? toPoint.y - a.y : 0;
-    const anim = g.animate([{ transform: 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) rotate(${opts.rot || 0}deg) scale(${opts.scale ?? 0.7})`, opacity: opts.fade ? 0 : 1 }],
-      { duration: opts.dur || 450, delay: opts.delay || 0, easing: opts.ease || 'cubic-bezier(.5,0,.75,0)', fill: 'forwards' });
+    const dx = toPoint ? toPoint.x - v.x : 0, dy = toPoint ? toPoint.y - v.y : 0;
+    const anim = g.animate([{ transform: v.tf || 'none', opacity: 1 }, { transform: `translate(${dx}px, ${dy}px) rotate(${opts.rot || 0}deg) scale(${opts.scale ?? 0.7}) ${v.tf || ''}`, opacity: opts.fade ? 0 : 1 }],
+      { duration: opts.dur || 450, delay: opts.delay || 0, easing: opts.ease || 'cubic-bezier(.5,0,.75,0)', fill: 'both' });
     anim.onfinish = () => g.remove();
   }
-  function animateDurak(before) {
+  function animateDurak(before, fresh) {
     const g = S.g;
     const deck = $app.querySelector('.deck'), oppHand = $app.querySelector('.opp-hand');
-    const deckR = deck && deck.getBoundingClientRect(), oppR = oppHand && oppHand.getBoundingClientRect();
+    const deckPt = deck && center(deck.querySelector('.card.back, .trump, .suit-only') || deck), oppPt = oppHand && center(oppHand);
     const drop = ui.dropFrom || {}; ui.dropFrom = null;
     let deal = 0;
     $app.querySelectorAll('[data-fid]').forEach(el => {
-      const id = el.dataset.fid, old = drop[id] || (before.get(id) && before.get(id).r);
-      if (old) return flyFrom(el, old, { dur: drop[id] ? 260 : 420 });
-      if (el.closest('.my-hand') && deckR) return flyFrom(el, deckR, { delay: 90 * deal++, rot: -20, dur: 460 });
-      if (el.closest('.pairs') && oppR) return flyFrom(el, oppR, { rot: 14, dur: 420 });
+      const id = el.dataset.fid;
+      if (drop[id]) return flyFrom(el, drop[id], { dur: 240 });
+      const old = before.get(id);
+      if (old) return flyFrom(el, old, { dur: fresh ? 380 : 180 });
+      if (!fresh) return;
+      if (el.closest('.my-hand') && deckPt) return flyFrom(el, { ...deckPt, w: 50 }, { delay: 80 * deal++, rot: -12, dur: 420 });
+      if (el.closest('.pairs') && oppPt) return flyFrom(el, { ...oppPt, w: 42 }, { rot: 10, dur: 380 });
     });
-    // карти, що зникли зі столу: бито — летять вбік, «беру» суперником — до нього в руку
+    if (!fresh) return;
+    // карти, що зникли зі столу: «бито» — відлітають вбік, «беру» суперником — до нього в руку
     const now = new Set([...$app.querySelectorAll('[data-fid]')].map(e => e.dataset.fid));
+    const takerIsOpp = g.log === 'take' && g.attacker === S.me;
     let i = 0;
     for (const [id, v] of before) {
       if (now.has(id)) continue;
-      const takerIsOpp = g.log === 'take' && g.attacker === S.me;
-      const to = takerIsOpp && oppR ? mid(oppR) : { x: innerWidth + 80, y: v.r.top - 40 };
-      ghost(v.html, v.r, to, { rot: takerIsOpp ? -10 : 40, delay: 40 * i++, scale: takerIsOpp ? 0.6 : 0.9 });
+      const to = takerIsOpp && oppPt ? oppPt : { x: innerWidth + 90, y: v.y - 30 };
+      ghost(v, to, { rot: takerIsOpp ? -8 : 30, delay: 45 * i++, scale: takerIsOpp ? 0.65 : 0.9, dur: 420 });
     }
   }
   function animatePieces(before) {
     const g = S.g;
-    if (!g.last || (prev.g && JSON.stringify(prev.g.last) === JSON.stringify(g.last))) return;
+    if (!g.last) return;
     const key = x => (Array.isArray(x) ? x.join(',') : x);
     const from = key(g.last.from), to = key(g.last.to);
     const el = $app.querySelector(`[data-pk="${to}"]`), old = before.get(from);
-    if (el && old) flyFrom(el, old.r, { dur: 300 });
+    if (el && old) flyFrom(el, { x: old.x, y: old.y, w: old.w }, { dur: 280 });
+    if (old && before.has(to) && to !== from) ghost(before.get(to), null, { scale: 0.4, fade: true, dur: 200, delay: 170, ease: 'ease-in' }); // збита фігура зникає, коли нападник доїде
     const now = new Set([...$app.querySelectorAll('[data-pk]')].map(e => e.dataset.pk));
     for (const [k, v] of before) {
-      if (k === from || now.has(k)) continue;
-      ghost(v.html, v.r, null, { scale: 0.2, fade: true, dur: 380, delay: 180, ease: 'ease-in' }); // збита фігура
+      if (k === from || k === to || now.has(k)) continue;
+      ghost(v, null, { scale: 0.3, fade: true, dur: 300, delay: 160, ease: 'ease-in' }); // взяття в шашках, на проході, рокіровка
     }
   }
 
@@ -360,7 +380,7 @@
         if (g.passed === S.me && !mine) return { title: `Тобі нема куди ходити`, hint: `Ходить ${n}. ` + hint };
         return { ...T, hint };
       }
-      case 'dots': return { ...T, hint: `Квадратів у тебе ${g.score[S.me]}, у ${n} ${g.score[1 - S.me]}. Закрив квадрат — ходиш ще.` };
+      case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
       case 'gomoku': return { ...T, hint: 'Збери п’ять підряд у будь-який бік.' };
       case 'rps': {
@@ -720,7 +740,7 @@
       <div class="pair ${selTargets.includes(i) ? 'target-ok' : ''}" data-act="dk-target" data-i="${i}">
         ${cardHtml(p.a, '', `data-fid="${p.a}" data-act="dk-target" data-i="${i}" tabindex="${selTargets.includes(i) ? 0 : -1}"`)}
         ${p.d ? cardHtml(p.d, 'def', `data-fid="${p.d}" tabindex="-1"`) : ''}
-      </div>`).join('') : `<span class="empty-table">${g.attacker === S.me && !isOver() ? 'Ходи!' : 'Стіл чистий'}</span>`;
+      </div>`).join('') : `<span class="empty-table ${prev.g && prev.g !== S.g && prev.g.table && prev.g.table.length ? 'appear' : ''}">${g.attacker === S.me && !isOver() ? 'Ходи!' : 'Стіл чистий'}</span>`;
     const deck = g.deck
       ? `${g.trumpCard ? cardHtml(g.trumpCard, 'trump', `data-fid="${g.trumpCard}" tabindex="-1"`) : ''}${g.deck > 1 ? '<span class="card back"></span>' : ''}<span class="count">${g.deck} в колоді</span>`
       : `<div class="suit-only" style="color:${g.trump === 'H' || g.trump === 'D' ? '#FF5B4F' : 'var(--cream)'}" aria-label="Козир">${SU[g.trump]}${VS}</div><span class="count" style="top:86px">козир</span>`;
@@ -814,8 +834,8 @@
     const hit = cancel ? {} : dropAt(e.clientX, e.clientY, d);
     const gr = d.ghost.getBoundingClientRect();
     if (hit.type) {
-      ui.dropFrom = { [d.c]: gr }; ui.sel = null;
-      d.ghost.remove();
+      ui.dropFrom = { [d.c]: { x: gr.left + gr.width / 2, y: gr.top + gr.height / 2, w: d.ghost.offsetWidth * 1.1 } }; ui.sel = null;
+      ui.dropGhost = d.ghost; // привид лишається на місці, поки не прийде відповідь сервера
       mv(hit.type === 'attack' ? { type: 'attack', card: d.c } : { type: 'defend', card: d.c, target: hit.target }, 'medium');
       return;
     }
@@ -891,3 +911,4 @@
   render();
   connect();
 })();
+// build 7
