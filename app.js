@@ -1169,8 +1169,18 @@
       ships[idx] = cand;
       if (fleetOk(ships)) return bsApply(ships, idx);
     }
+    // На місці тісно — повернутий корабель ставимо на найближче вільне місце
+    const [ar, ac] = sh[Math.max(0, k0)], rot = Array.from({ length: n }, (_, i) => (hor ? [ar - Math.max(0, k0) + i, ac] : [ar, ac - Math.max(0, k0) + i]));
+    let best = null;
+    for (let dr = -9; dr <= 9; dr++) for (let dc = -9; dc <= 9; dc++) {
+      const d = dr * dr + dc * dc;
+      if (best && d >= best.d) continue;
+      ships[idx] = rot.map(([r, c]) => [r + dr, c + dc]);
+      if (fleetOk(ships)) best = { d, cells: ships[idx] };
+    }
+    if (best) { ships[idx] = best.cells; return bsApply(ships, idx); }
     S.g.myShips[idx].forEach(([r, c]) => $app.querySelector(`.sea.edit [data-r="${r}"][data-c="${c}"]`)?.animate([{ transform: 'none' }, { transform: 'translateX(-4px)' }, { transform: 'translateX(4px)' }, { transform: 'none' }], { duration: 260 }));
-    toast('Тут не повернеш — заважають інші кораблі');
+    toast('Нема куди повернути — спершу посунь інші кораблі');
     haptic('notificationOccurred', 'error');
   }
   $app.addEventListener('pointerdown', e => {
@@ -1224,6 +1234,7 @@
   });
   function startAim() {
     aim.active = true;
+    document.querySelectorAll('.loupe').forEach(x => x.remove()); // попередня лупа могла ще не догаснути
     const rect = aim.seaEl.getBoundingClientRect();
     const lp = document.createElement('div');
     lp.className = 'loupe';
@@ -1238,20 +1249,67 @@
     haptic('impactOccurred', 'light');
     moveAim(aim.x, aim.y);
   }
+  // Де поставити лупу: не на підписи А–К / 1–10 (по них звіряють координату),
+  // не на палець і не під нього (там рука). Перший варіант, що влазить, — над пальцем,
+  // далі збоку. Повертає лівий верхній кут.
+  function placeLoupe(x, y, rect, S2) {
+    const G = 14, labels = [
+      { l: rect.left - 4, t: rect.top - 22, r: rect.right + 4, b: rect.top },   // літери над полем
+      { l: rect.left - 24, t: rect.top - 4, r: rect.left, b: rect.bottom + 4 }, // цифри зліва
+    ];
+    const finger = { l: x - 30, t: y - 34, r: x + 30, b: innerHeight };
+    const hit = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+    const fits = (l, t, s = S2) => {
+      const box = { l, t, r: l + s, b: t + s };
+      return l >= 6 && t >= 6 && box.r <= innerWidth - 6 && box.b <= innerHeight - 6 && !labels.some(z => hit(box, z)) && !hit(box, finger);
+    };
+    const side = x < innerWidth / 2 ? 1 : -1; // спершу в бік, де більше місця
+    const cands = [
+      [x - S2 / 2, y - S2 - 56], [x - S2 / 2 + side * S2 / 2, y - S2 - 56], [x - S2 / 2 - side * S2 / 2, y - S2 - 56],
+      // верхні рядки: над рядком літер, у шапці над полем
+      [x - S2 / 2, rect.top - 22 - S2 - 8],
+      [x + side * 44 + (side < 0 ? -S2 : 0), y - S2 / 2 - 30], [x - side * 44 + (side > 0 ? -S2 : 0), y - S2 / 2 - 30],
+      [x + side * 44 + (side < 0 ? -S2 : 0), y - 20], [x - side * 44 + (side > 0 ? -S2 : 0), y - 20],
+    ];
+    for (const [l, t] of cands) {
+      // зсуваємо до краю екрана, але так, щоб не наїхати на підписи чи палець
+      const l2 = Math.max(6, Math.min(innerWidth - S2 - 6, l)), t2 = Math.max(6, t);
+      if (fits(l2, t2)) return [l2, t2, S2];
+    }
+    // жоден звичний варіант не влазить (поле під самим верхом екрана) — шукаємо будь-яке вільне
+    // місце, найближче до пальця; якщо й так нема — лупа трохи менша
+    for (const s of [S2, 112, 96]) {
+      let best = null;
+      const px = x - s / 2, py = y - s - 56;
+      for (let t = 6; t <= innerHeight - s - 6; t += 8) for (let l = 6; l <= innerWidth - s - 6; l += 6) {
+        if (!fits(l, t, s)) continue;
+        const d = (l - px) ** 2 + (t - py) ** 2;
+        if (!best || d < best[3]) best = [l, t, s, d];
+      }
+      if (best) return best.slice(0, 3);
+    }
+    return [Math.max(6, Math.min(innerWidth - S2 - 6, x - S2 / 2)), Math.max(6, y - S2 - 56), S2];
+  }
   function moveAim(x, y) {
-    const { rect, lp, clone, seaEl } = aim, Z = 2.6, S2 = 140;
+    const { rect, lp, clone, seaEl } = aim, Z = 2.6;
     const cs = rect.width / 10;
     const r = Math.max(0, Math.min(9, Math.floor((y - rect.top) / cs))), c = Math.max(0, Math.min(9, Math.floor((x - rect.left) / cs)));
-    lp.style.left = Math.max(6, Math.min(innerWidth - S2 - 6, x - S2 / 2)) + 'px';
-    lp.style.top = Math.max(6, y - S2 - 70) + 'px';
+    const [lx, ly, S2] = placeLoupe(x, y, rect, 140);
+    Object.assign(lp.style, { left: lx + 'px', top: ly + 'px', width: S2 + 'px', height: S2 + 'px' });
     const cx = (c + 0.5) * cs, cy = (r + 0.5) * cs;
     clone.style.transform = `translate(${S2 / 2 - cx * Z}px, ${S2 / 2 - cy * Z}px) scale(${Z})`;
     if (aim.r !== r || aim.c !== c) {
       aim.r = r; aim.c = c;
-      seaEl.querySelectorAll('.aim').forEach(x2 => x2.classList.remove('aim'));
-      clone.querySelectorAll('.aim').forEach(x2 => x2.classList.remove('aim'));
-      seaEl.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.classList.add('aim');
-      clone.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.classList.add('aim');
+      for (const el of [seaEl, clone]) {
+        el.querySelectorAll('.aim, .aimline').forEach(x2 => x2.classList.remove('aim', 'aimline'));
+        el.querySelectorAll(`[data-r="${r}"], [data-c="${c}"]`).forEach(x2 => x2.classList.add('aimline'));
+        el.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.classList.add('aim');
+      }
+      // підсвічуємо літеру стовпчика й цифру рядка на краях поля
+      const wrap = seaEl.closest('.seawrap');
+      wrap?.querySelectorAll('.sea-cols span, .sea-rows span').forEach(s => s.classList.remove('on'));
+      wrap?.querySelector(`.sea-cols span:nth-child(${c + 1})`)?.classList.add('on');
+      wrap?.querySelector(`.sea-rows span:nth-child(${r + 1})`)?.classList.add('on');
       const free = S.g.myShots[r][c] === 0;
       lp.classList.toggle('no', !free);
       lp.querySelector('.lp-lbl').textContent = `${COLS[c]}${r + 1}${free ? '' : ' · вже стріляв'}`;
@@ -1269,7 +1327,8 @@
     clearTimeout(a.t);
     if (!a.active) return;
     suppressClick = Date.now();
-    a.seaEl.querySelectorAll('.aim').forEach(x => x.classList.remove('aim'));
+    a.seaEl.querySelectorAll('.aim, .aimline').forEach(x => x.classList.remove('aim', 'aimline'));
+    a.seaEl.closest('.seawrap')?.querySelectorAll('.on').forEach(s => s.classList.remove('on'));
     a.lp.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 160 }).onfinish = () => a.lp.remove();
     if (!cancel && myTurn() && S.g.myShots[a.r][a.c] === 0) fire(a.r, a.c);
   }
