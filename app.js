@@ -1275,10 +1275,38 @@
     C: '<circle cx="12" cy="6.8" r="4.6"/><circle cx="6.6" cy="13.6" r="4.6"/><circle cx="17.4" cy="13.6" r="4.6"/><path d="M10.4 12h3.2c.2 3.8 1.1 6.6 2.9 9.6H7.5c1.8-3 2.7-5.8 2.9-9.6z"/>',
   };
   const suitSvg = (su, cls = '') => `<svg class="su ${cls}" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${SUIT_PATH[su]}</svg>`;
+  // Мініатюрні фігури — двоголові погруддя, як на класичних картах, але пласкі й у палітрі гри
+  const CI = '#0F0828', SKIN = '#FFD9B8';
+  function courtSvg(kind, su) {
+    const red = su === 'H' || su === 'D';
+    const robe = red ? '#FF5B4F' : '#4FA3FF', robe2 = '#FFC83D', acc = red ? '#4FA3FF' : '#FF5B4F';
+    const L = `stroke="${CI}" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"`;
+    const face = `<circle cx="20" cy="19.5" r="6.4" fill="${SKIN}" ${L}/><circle cx="17.7" cy="19.6" r=".85" fill="${CI}"/><circle cx="22.3" cy="19.6" r=".85" fill="${CI}"/><circle cx="16.4" cy="22" r="1.1" fill="#FF7BC5" opacity=".55"/><circle cx="23.6" cy="22" r="1.1" fill="#FF7BC5" opacity=".55"/>`;
+    const body = (collar) => `<path d="M3.5 42C4.5 33.5 10.5 29.5 20 29.5s15.5 4 16.5 12.5z" fill="${robe}" ${L}/>${collar}`;
+    let half = '';
+    if (kind === 'king') half =
+      `<path d="M31.5 5v26" ${L} stroke-width="2.2"/><path d="M28.6 9.5h5.8" ${L}/>` +
+      body(`<path d="M9 33.5c3.5-2.6 7-3.6 11-3.6s7.5 1 11 3.6l-2.2 3.2c-2.8-1.8-5.6-2.6-8.8-2.6s-6 .8-8.8 2.6z" fill="#FFF1D6" ${L}/><circle cx="14" cy="34" r=".7" fill="${CI}"/><circle cx="20" cy="32.6" r=".7" fill="${CI}"/><circle cx="26" cy="34" r=".7" fill="${CI}"/>`) +
+      face + `<path d="M14.2 21.6c1.6 7.6 10 7.6 11.6 0-2 1.6-4 2.2-5.8 2.2s-3.8-.6-5.8-2.2z" fill="#FFF1D6" ${L}/>` +
+      `<path d="M12.6 14.2L13.4 6.2l3.4 3.6L20 4.4l3.2 5.4 3.4-3.6.8 8z" fill="${robe2}" ${L}/><circle cx="20" cy="11.4" r="1.1" fill="${acc}" ${L} stroke-width="1"/>`;
+    else if (kind === 'queen') half =
+      `<path d="M12.8 21c-1.6-10 16-10 14.4 0l1.6 9.5H11.2z" fill="#5B3A8C" ${L}/>` +
+      body(`<path d="M13.5 30.2L20 36.5l6.5-6.3" fill="none" ${L}/><path d="M17 33.3l3 3.2 3-3.2" fill="${robe2}" ${L}/>`) +
+      `<path d="M31.5 26v-8" ${L}/><circle cx="31.5" cy="16" r="3.2" fill="#FF7BC5" ${L}/><circle cx="31.5" cy="16" r="1.1" fill="${robe2}"/>` +
+      face + `<path d="M14.6 14.2l1.4-4 2.2 2.4L20 8.4l1.8 4.2 2.2-2.4 1.4 4z" fill="${robe2}" ${L}/><path d="M13.6 17.5c2-3.4 10.8-3.4 12.8 0" fill="none" stroke="#5B3A8C" stroke-width="2.4"/>`;
+    else half =
+      `<path d="M7.5 3.5v28" ${L} stroke-width="2"/><path d="M7.5 3.5l3.8 3.2-3.8 3.2" fill="#CFC2E8" ${L}/>` +
+      body(`<path d="M11.5 31.6c2 1.8 3.4 1.8 4.3 0 .9 1.8 3.3 1.8 4.2 0 .9 1.8 3.3 1.8 4.2 0 .9 1.8 2.3 1.8 4.3 0-1.4 3.4-4.4 5-8.5 5s-7.1-1.6-8.5-5z" fill="#FFF1D6" ${L}/><circle cx="20" cy="39.3" r="1.6" fill="${robe2}" ${L} stroke-width="1"/>`) +
+      `<circle cx="13.6" cy="22" r="2.6" fill="#8A5530" ${L}/><circle cx="26.4" cy="22" r="2.6" fill="#8A5530" ${L}/>` + face +
+      `<path d="M26.5 11.5c3-4.5 6-6.5 8.5-7-1 3.5-3.4 6.4-7 8.2z" fill="#FFF1D6" ${L}/><path d="M11.8 15.5c-.4-6.6 16.8-6.6 16.4 0z" fill="${acc}" ${L}/><path d="M11.4 15.5h17.2" ${L} stroke-width="2"/>`;
+    const tag = `<g transform="translate(1.6 1.6) scale(.27)" fill="${red ? '#FF5B4F' : CI}">${SUIT_PATH[su]}</g>`;
+    const top = `<g><g transform="translate(20 42) scale(1.12) translate(-20 -42)">${half}</g>${tag}</g>`;
+    return `<svg class="fig-court" viewBox="0 0 40 84" aria-hidden="true"><g><g>${top}</g><g transform="rotate(180 20 42)">${top}</g></g><path d="M0 42h40" stroke="${CI}" stroke-width="1.4"/></svg>`;
+  }
   function cardFace(rk, su) {
     const r = RN[rk] || rk, s = suitSvg(su), ct = COURT[rk];
     const mid = !ct ? `<span class="pip">${s}</span>`
-      : ct[1] ? `<span class="emb">${ICON[ct[1]]}<span class="emb-s">${s}</span></span>`
+      : ct[1] ? courtSvg(ct[0], su)
       : `<span class="ace"><span class="ace-s">${s}</span></span>`;
     const ix = `<span class="ix ${ct ? 'rk-' + ct[0] : ''}"><b>${r}</b><i>${s}</i></span>`;
     return { cls: `${su === 'H' || su === 'D' ? 'red' : ''} ${ct ? 'court ' + ct[0] : ''}`, html: `${ix}<span class="mid">${mid}</span>`, label: `${ct ? ct[2] : r} ${({ S: 'піки', C: 'хрести', H: 'черви', D: 'бубни' })[su]}` };
@@ -1516,7 +1544,7 @@
   const mc = (rk, su, extra = '') => { const f = cardFace(rk, su); return `<span class="card ${f.cls} ${extra}" style="--w:52px">${f.html}</span>`; };
   const HELP = {
     durak: {
-      fig: `<div class="fig-courts">${[11, 12, 13, 14].map((r, i) => mc(r, ['S', 'H', 'C', 'D'][i])).join('')}</div><div class="fig-durak">
+      fig: `<div class="fig-courts">${[[11, 'S'], [12, 'H'], [13, 'C'], [14, 'D']].map(([r, su]) => `<figure>${mc(r, su)}<figcaption>${COURT[r][2]}</figcaption></figure>`).join('')}</div><div class="fig-durak">
         <div class="fd"><div class="fd-pair">${mc(7, 'H')}${mc(9, 'H', 'beat')}</div><small>старша тієї ж масті</small></div>
         <div class="fd"><div class="fd-pair">${mc(13, 'S')}${mc(6, 'D', 'beat trumpy')}</div><small>козир б’є будь-яку</small></div>
       </div>`,
@@ -1531,9 +1559,9 @@
       ] },
     battleship: {
       fig: `<div class="fig-bs">
-        <div class="fb-fleet"><i><b></b><b></b><b></b><b></b></i><i><b></b><b></b><b></b></i><i><b></b><b></b><b></b></i><i><b></b><b></b></i><i><b></b><b></b></i><i><b></b><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i><i><b></b></i></div>
-        <div class="sea fb-sea">${Array.from({ length: 25 }, (_, i) => `<span class="w ${[7, 8].includes(i) ? 'sunk' : i === 12 ? 'hit fb-hit' : [2, 3, 9, 13, 14, 17, 18, 19].includes(i) ? 'miss' : i === 21 ? 'miss fb-miss' : ''}"></span>`).join('')}</div>
-      </div>`,
+        <div class="sea fb-sea">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const cls = (r === 1 && (c === 1 || c === 2)) ? 'sunk' : (r === 3 && c === 3) ? 'hit fb-hit' : [[0, 0], [0, 3], [2, 1], [2, 2], [2, 3], [1, 0], [1, 3], [0, 1], [0, 2], [4, 1]].some(([a, b]) => a === r && b === c) ? 'miss' : ''; return `<span class="w ${cls}" style="grid-area:${r + 1}/${c + 1}"></span>`; }).join('')}${shipEl([[1, 1], [1, 2]], 'wreck')}<i class="fb-aim" style="grid-area:4/4"></i></div>
+        ${fleetHtml([4, 3, 3, 2, 2, 1, 1, 1, 1])}
+      </div><small class="fig-cap">Затисни палець на морі — приціл; відпусти — постріл</small>`,
       rules: [
         'Флот: один корабель на 4 клітинки, два на 3, три на 2 і чотири на 1. Кораблі не торкаються навіть кутами.',
         'Розстановка: перетягни корабель пальцем, тапни по ньому — повернеться. Або тисни «Перемішати».',
@@ -1551,7 +1579,7 @@
         'Тицяй фігуру, потім клітинку. Точки показують, куди можна піти.',
       ] },
     checkers: {
-      fig: `<div class="fig-board checkers ck4">${Array.from({ length: 16 }, (_, i) => { const r = Math.floor(i / 4), c = i % 4; return `<span class="sq ${(r + c) % 2 ? 'dark' : ''}">${i === 13 ? '<span class="chk w fig-jump"></span>' : i === 6 ? '<span class="chk b fig-taken"></span>' : ''}</span>`; }).join('')}</div><small class="fig-cap">Перестрибуєш шашку суперника — вона знімається</small>`,
+      fig: `<div class="fig-board checkers ck4">${Array.from({ length: 16 }, (_, i) => { const r = Math.floor(i / 4), c = i % 4; return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${r === 1 && c === 2 ? 'fig-land' : ''}">${r === 3 && c === 0 ? '<span class="chk w fig-jump"></span>' : r === 2 && c === 1 ? '<span class="chk b fig-taken"></span>' : ''}</span>`; }).join('')}</div><small class="fig-cap">Перестрибуєш шашку суперника — вона знімається</small>`,
       rules: [
         'Шашки ходять навскіс уперед на одну клітинку, лише по темних полях.',
         'Бити обов’язково, і вперед, і назад: перестрибуєш шашку суперника на вільне поле за нею. Можна бити кілька поспіль.',
@@ -1559,14 +1587,14 @@
         'Програє той, у кого не лишилось шашок або ходів.',
       ] },
     connect4: {
-      fig: `<div class="c4 fig-c4"><div class="cols">${Array.from({ length: 5 }, (_, c) => `<span class="col">${Array.from({ length: 4 }, (_, r) => { const d = { '3,0': 'p0', '2,1': 'p0', '1,2': 'p0', '3,1': 'p1', '3,2': 'p1', '2,2': 'p1', '3,3': 'p1' }[r + ',' + c]; const w = ['3,0', '2,1', '1,2', '0,3'].includes(r + ',' + c); return `<span class="hole">${d ? `<span class="disc4 ${d} ${w ? 'win' : ''}"></span>` : r === 0 && c === 3 ? '<span class="disc4 p0 win fig-drop"></span>' : ''}</span>`; }).join('')}</span>`).join('')}</div></div>`,
+      fig: `<div class="c4 fig-c4"><div class="cols">${Array.from({ length: 5 }, (_, c) => `<span class="col">${Array.from({ length: 4 }, (_, r) => { const d = { '3,0': 'p0', '2,1': 'p0', '1,2': 'p0', '3,1': 'p1', '3,2': 'p1', '2,2': 'p1', '3,3': 'p1', '2,3': 'p0', '1,3': 'p1', '3,4': 'p0' }[r + ',' + c]; const w = ['3,0', '2,1', '1,2', '0,3'].includes(r + ',' + c); return `<span class="hole">${d ? `<span class="disc4 ${d} ${w ? 'win' : ''}"></span>` : r === 0 && c === 3 ? '<span class="disc4 p0 win fig-drop"></span>' : ''}</span>`; }).join('')}</span>`).join('')}</div></div>`,
       rules: [
         'По черзі кидаєте фішки в стовпчики — вони падають на саме дно.',
         'Збери 4 свої фішки в ряд: по горизонталі, вертикалі або діагоналі.',
         'Якщо поле заповнилось, а четвірки нема — нічия.',
       ] },
     reversi: {
-      fig: `<div class="fig-rv"><span class="disc c0"></span><span class="disc c1 f1"></span><span class="disc c1 f2"></span><span class="disc c0 fig-place"></span></div><small class="fig-cap">Затиснув білі між своїми — вони стали твоїми</small>`,
+      fig: `<div class="fig-rv"><span class="disc c0"></span><span class="disc c1 f1"></span><span class="disc c1 f2"></span><span class="rv-slot"><span class="disc c0 fig-place"></span></span></div><small class="fig-cap">Затиснув білі між своїми — вони стали твоїми</small>`,
       rules: [
         'Став фішку так, щоб між нею й іншою твоєю фішкою опинився ряд фішок суперника. Вони перевертаються на твій колір.',
         'Затискати можна по горизонталі, вертикалі й діагоналі, кілька напрямків одразу.',
@@ -1788,4 +1816,4 @@
   render();
   connect();
 })();
-// build 10
+// build 11

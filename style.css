@@ -427,7 +427,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .card .ix.rk-ace b { background: var(--ink); color: #FFFDF7; }
 .card .mid { position: absolute; left: calc(var(--w) * .34); right: calc(var(--w) * .08); top: calc(var(--w) * .36); bottom: calc(var(--w) * .1); display: grid; place-items: center; pointer-events: none; }
 .card .pip { display: block; width: calc(var(--w) * .46); height: calc(var(--w) * .46); } .card .pip .su { width: 100%; height: 100%; }
-.card.court:not(.ace) .mid { border: calc(var(--w) * .03) solid var(--ink); border-radius: calc(var(--w) * .1); }
+.card.court:not(.ace) .mid { left: calc(var(--w) * .34); right: calc(var(--w) * .06); top: calc(var(--w) * .06); bottom: calc(var(--w) * .06); border: calc(var(--w) * .03) solid var(--ink); border-radius: calc(var(--w) * .1); overflow: hidden; }
+.card .fig-court { display: block; width: 100%; height: 100%; }
 .card.jack .mid { background: #DCEBFF; }
 .card.queen .mid { background: #FFE2F1; }
 .card.king .mid { background: #FFF0C2; }
@@ -437,15 +438,18 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .card .ace { display: grid; place-items: center; width: calc(var(--w) * .5); aspect-ratio: 1; border-radius: 50%; border: calc(var(--w) * .03) solid currentColor; }
 .card .ace-s .su { width: calc(var(--w) * .28); height: calc(var(--w) * .28); }
 .fig-courts { display: flex; gap: 10px; justify-content: center; }
-.fig-courts .card { --w: 58px; }
+.fig-courts figure { margin: 0; display: grid; justify-items: center; gap: 6px; }
+.fig-courts figcaption { font: 600 11px/1 var(--sans); color: var(--cream-2); }
+.fig-courts .card { --w: 60px; }
 .card.red { color: #E23A2F; }
 .card.trumpy::before { content: ''; position: absolute; right: 4px; top: 4px; width: calc(var(--w) * .16); height: calc(var(--w) * .16); border-radius: 50%; background: var(--sun); border: 2px solid var(--ink); }
 .card.back { --w: 42px; background: var(--tomato); background-image: repeating-linear-gradient(45deg, rgba(15, 8, 40, .22) 0 3px, transparent 3px 8px); }
 .opp-hand .card + .card { margin-left: -24px; }
 .table-zone { display: grid; grid-template-columns: 74px 1fr; gap: 10px; align-items: start; margin: 14px 0 8px; min-height: 120px; }
 .deck { position: relative; width: 74px; height: 124px; }
-.deck .trump { position: absolute; left: 18px; top: 10px; transform: rotate(90deg); --w: 50px; }
-.deck .back { position: absolute; left: 0; top: 10px; --w: 50px; }
+/* козир виглядає з-під колоди ліворуч — видно номінал і масть */
+.deck .trump { position: absolute; left: 0; top: 12px; transform: rotate(-7deg); transform-origin: 50% 100%; --w: 50px; }
+.deck .back { position: absolute; left: 24px; top: 10px; --w: 50px; box-shadow: -3px 0 0 rgba(15, 8, 40, .35); }
 .deck .count { position: absolute; left: 0; top: 104px; font: 700 12px/1.2 var(--display); white-space: nowrap; }
 .deck .suit-only { width: 56px; height: 72px; display: grid; place-items: center; font-size: 38px; } .deck .suit-only .su { width: 34px; height: 34px; } .deck .suit-only { background: rgba(15, 8, 40, .25); border-radius: 12px; margin-top: 10px; }
 .pairs { display: flex; flex-wrap: wrap; gap: 4px; min-height: 100px; align-items: flex-start; }
@@ -566,27 +570,36 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .fd small { font-size: 12px; color: var(--cream-2); }
 .fd-pair { position: relative; width: 64px; height: 96px; }
 .fd-pair .card { position: absolute; left: 0; top: 0; }
-.fd-pair .card.beat { animation: beatIn 2.6s cubic-bezier(.3,.8,.3,1) infinite; left: 9px; top: 22px; transform: rotate(10deg); }
-@keyframes beatIn { 0%, 12% { transform: translate(30px, 70px) rotate(-10deg); opacity: 0; } 35%, 85% { transform: rotate(10deg); opacity: 1; } 100% { transform: rotate(10deg); opacity: 0; } }
-.fig-durak .fd:nth-child(2) .card.beat { animation-delay: 1.3s; }
-.fig-bs { display: grid; grid-template-columns: auto 130px; gap: 16px; align-items: center; }
-.fb-fleet { display: grid; gap: 4px; justify-items: start; }
-.fb-fleet i { display: inline-flex; gap: 2px; padding: 3px; border-radius: 5px; background: var(--panel); }
-.fb-fleet b { width: 10px; height: 10px; border-radius: 2px; background: var(--cream); }
-.fb-sea { grid-template: repeat(5, 1fr) / repeat(5, 1fr); width: 130px; }
-.fb-sea .fb-hit { animation: fbHit 2.4s ease-out infinite; }
-@keyframes fbHit { 0%, 30% { background: #2B6FD6; } 35% { transform: scale(1.5); filter: brightness(2); background: var(--tomato); } 50%, 100% { background: var(--tomato); transform: none; } }
+.fd-pair .card.beat { animation: beatIn 3.2s cubic-bezier(.3,.8,.3,1) infinite both; left: 10px; top: 20px; transform: rotate(10deg); }
+/* відбивна карта прилітає згори-справа, лежить і тихо зникає — не налазить на підпис */
+@keyframes beatIn { 0%, 10% { transform: translate(34px, -40px) rotate(28deg); opacity: 0; } 32%, 84% { transform: rotate(10deg); opacity: 1; } 96%, 100% { transform: rotate(10deg); opacity: 0; } }
+.fig-durak .fd:nth-child(2) .card.beat { animation-delay: .9s; }
+.fig-bs { display: grid; justify-items: center; gap: 4px; }
+.fig-bs .fleet { justify-content: center; margin-top: 6px; }
+.fb-sea { grid-template: repeat(5, minmax(0, 1fr)) / repeat(5, minmax(0, 1fr)); width: 170px; aspect-ratio: 1; }
+/* приціл під’їжджає до клітинки, постріл — і там спалахує вогонь */
+.fb-aim { position: relative; z-index: 4; pointer-events: none; border: 3px solid var(--sun); border-radius: 50%; margin: -4px; box-shadow: 0 0 0 2px var(--ink); animation: fbAim 3.4s cubic-bezier(.4,0,.2,1) infinite; }
+.fb-aim::before, .fb-aim::after { content: ''; position: absolute; background: var(--sun); left: 50%; top: -9px; bottom: -9px; width: 3px; margin-left: -1.5px; }
+.fb-aim::after { top: 50%; left: -9px; right: -9px; bottom: auto; width: auto; height: 3px; margin: -1.5px 0 0; }
+@keyframes fbAim { 0% { transform: translate(-200%, -280%) scale(1.3); opacity: 0; } 10% { opacity: 1; } 38% { transform: none; } 44% { transform: scale(.75); opacity: 1; } 52%, 100% { transform: scale(1.6); opacity: 0; } }
+.sea.fb-sea .w.fb-hit::after { animation: fbFire 3.4s ease-out infinite; }
+@keyframes fbFire { 0%, 44% { transform: scale(0); opacity: 0; } 52% { transform: scale(1.35); opacity: 1; } 60%, 92% { transform: none; opacity: 1; } 100% { transform: scale(0); opacity: 0; } }
+.fb-sea .fb-hit { animation: fbWater 3.4s ease-out infinite; }
+@keyframes fbWater { 0%, 44% { background: #2B6FD6; } 50%, 94% { background: #1F4F9E; } 100% { background: #2B6FD6; } }
 .fig-board { display: grid; width: 190px; border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; }
 .fig-board.chess { grid-template: repeat(5, 1fr) / repeat(5, 1fr); }
 .fig-board .sq { aspect-ratio: 1; }
 .fig-board.chess .piece { font-size: 30px; animation: pickUp .5s ease-in-out infinite alternate; }
 .fig-board.chess .sq.target::after { animation: tgPulse 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 120ms); }
 @keyframes tgPulse { 0%, 100% { transform: scale(.6); } 50% { transform: scale(1.15); } }
-.fig-board.ck4 { grid-template: repeat(4, 1fr) / repeat(4, 1fr); width: 150px; }
-.fig-jump { animation: ckJump 2.6s cubic-bezier(.4,0,.2,1) infinite; }
-@keyframes ckJump { 0%, 20% { transform: none; } 45% { transform: translate(110%, -110%) scale(1.2); } 70%, 100% { transform: translate(220%, -220%); } }
-.fig-taken { animation: ckTaken 2.6s ease-in infinite; }
-@keyframes ckTaken { 0%, 38% { opacity: 1; transform: none; } 55%, 100% { opacity: 0; transform: scale(.3) rotate(90deg); } }
+.fig-board.ck4 { grid-template: repeat(4, 36px) / repeat(4, 36px); width: auto; }
+/* шашка стрибає рівно на дві клітинки по діагоналі (2 × 36px) */
+.fig-jump { z-index: 3; animation: ckJump 3s cubic-bezier(.4,0,.2,1) infinite; }
+@keyframes ckJump { 0%, 18% { transform: none; opacity: 1; } 36% { transform: translate(36px, -36px) scale(1.3); } 52%, 88% { transform: translate(72px, -72px); opacity: 1; } 96% { transform: translate(72px, -72px); opacity: 0; } 97% { transform: none; opacity: 0; } 100% { transform: none; opacity: 1; } }
+.fig-taken { animation: ckTaken 3s ease-in infinite; }
+@keyframes ckTaken { 0%, 34% { opacity: 1; transform: none; } 46%, 92% { opacity: 0; transform: scale(.3) rotate(90deg); } 100% { opacity: 1; transform: none; } }
+.fig-land::after { content: ''; position: absolute; width: 28%; height: 28%; border-radius: 50%; background: var(--ink); opacity: .35; animation: landDot 3s infinite; }
+@keyframes landDot { 0%, 12% { transform: scale(0); } 20%, 40% { transform: none; } 50%, 100% { transform: scale(0); } }
 .fig-c4 { width: 190px; }
 .fig-c4 .cols { grid-template-columns: repeat(5, 1fr); }
 .fig-c4 .col { grid-template-rows: repeat(4, 1fr); }
@@ -596,11 +609,14 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 @keyframes figWin { 0%, 35% { box-shadow: inset 0 -4px 0 rgba(0,0,0,.2); } 45%, 90% { box-shadow: inset 0 0 0 5px var(--cream); } }
 .fig-rv { display: flex; gap: 6px; padding: 8px; background: #1FAA80; border: 3px solid var(--ink); border-radius: 12px; }
 .fig-rv .disc { width: 40px; height: 40px; }
-.fig-rv .fig-place { animation: rvPlace 3s var(--pop) infinite; }
-@keyframes rvPlace { 0%, 8% { transform: translateY(-50%) scale(1.5); opacity: 0; } 20%, 92% { transform: none; opacity: 1; } 100% { opacity: 0; } }
-.fig-rv .f1, .fig-rv .f2 { animation: rvFlip 3s ease-in-out infinite; }
-.fig-rv .f1 { animation-delay: .1s; }
-@keyframes rvFlip { 0%, 25% { background: var(--cream); transform: none; } 32% { transform: rotateY(90deg) scale(1.1); background: var(--cream); } 33% { background: var(--ink); } 40%, 92% { transform: none; background: var(--ink); } 100% { background: var(--cream); } }
+.rv-slot { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; box-shadow: inset 0 0 0 2px rgba(15, 8, 40, .35); }
+.rv-slot .disc { width: 100%; height: 100%; }
+.fig-rv .fig-place { animation: rvPlace 3.6s var(--pop) infinite; }
+@keyframes rvPlace { 0%, 8% { transform: translateY(-60%) scale(1.4); opacity: 0; } 20%, 90% { transform: none; opacity: 1; } 97%, 100% { transform: scale(.6); opacity: 0; } }
+.fig-rv .f1, .fig-rv .f2 { animation: rvFlip 3.6s ease-in-out infinite; }
+.fig-rv .f2 { animation-delay: .12s; }
+/* переворот: стискаємо до ребра, міняємо колір, розгортаємо назад */
+@keyframes rvFlip { 0%, 26% { background: var(--cream); border-color: var(--ink); transform: none; } 33% { transform: scaleX(.05) scale(1.12); background: var(--cream); } 33.5% { background: var(--ink); border-color: #000; } 40%, 88% { transform: none; background: var(--ink); border-color: #000; } 93% { transform: scaleX(.05); background: var(--ink); } 93.5%, 100% { background: var(--cream); border-color: var(--ink); transform: none; } }
 .fig-dots { width: 170px; }
 .fig-dots svg { width: 100%; display: block; }
 .fig-dots .ln { stroke-width: 9; stroke-linecap: round; }
@@ -615,12 +631,13 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .fig-rps .ar { font: 700 11px/1 var(--display); color: var(--cream-2); }
 .fig-rps > span:not(.ar) { display: inline-block; animation: pump .5s ease-in-out infinite alternate; }
 .fig-rps .e2 { animation-delay: .2s !important; } .fig-rps .e3 { animation-delay: .4s !important; }
-.fig-board.gm5 { grid-template: repeat(6, 1fr) / repeat(6, 1fr); background: #FFD98A; width: 170px; }
+.fig-board.gm5 { grid-template: repeat(6, 1fr) / repeat(6, 1fr); background: #FFD98A; width: 186px; padding: 8px; overflow: visible; }
 .fig-board.gm5 .sq::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1.5px; background: rgba(15, 8, 40, .45); }
 .fig-board.gm5 .sq::after { content: ''; position: absolute; top: 0; bottom: 0; left: 50%; width: 1.5px; background: rgba(15, 8, 40, .45); }
 .fig-board.gm5 .sq.e-l::before { left: 50%; } .fig-board.gm5 .sq.e-r::before { right: 50%; } .fig-board.gm5 .sq.e-t::after { top: 50%; } .fig-board.gm5 .sq.e-b::after { bottom: 50%; }
-.fig-five { animation: fiveIn 3s var(--pop) infinite; animation-delay: calc(var(--i) * .15s); }
-@keyframes fiveIn { 0%, 5% { transform: scale(0); } 15%, 90% { transform: none; } 100% { transform: scale(0); } }
+.fig-five { animation: fiveIn 4s var(--pop) infinite both; animation-delay: calc(var(--i) * .22s); }
+/* п’ять каменів ставляться по черзі, разом підсвічуються і разом зникають */
+@keyframes fiveIn { 0%, 3% { transform: scale(0); } 11%, 52% { transform: none; box-shadow: none; } 60%, 74% { transform: scale(1.08); box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--sun); } 82%, 100% { transform: scale(0); } }
 .fig-ttt { width: 170px; gap: 6px; }
 .fig-ttt .cell { border-radius: 12px; }
 .fig-strike line { stroke-dasharray: 100; animation: figStrike 2.4s ease-in-out infinite; }
