@@ -277,6 +277,20 @@ function battleship(s, seat) {
     }
     if (cand.length) { const [r, c] = pick(cand); return { type: 'fire', r, c }; }
   }
+  // «Арсенал»: коли нікого не добиваємо — інколи торпеда в найпорожніший рядок або бомба в найпорожніший квадрат
+  if (s.arsenal && s.ammo && s.ammo[seat]) {
+    const am = s.ammo[seat];
+    if (am.torpedo && Math.random() < 0.3) {
+      let best = -1, rows = [];
+      for (let r = 0; r < N; r++) { const k = sh[r].filter(x => !x).length; if (k > best) { best = k; rows = [r]; } else if (k === best) rows.push(r); }
+      if (best > 0) return { type: 'fire', r: pick(rows), c: 0, w: 'torpedo' };
+    }
+    if (am.bomb && Math.random() < 0.3) {
+      let best = -1, zs = [];
+      for (let r = 0; r < N - 1; r++) for (let c = 0; c < N - 1; c++) { const k = [sh[r][c], sh[r][c + 1], sh[r + 1][c], sh[r + 1][c + 1]].filter(x => !x).length; if (k > best) { best = k; zs = [[r, c]]; } else if (k === best) zs.push([r, c]); }
+      if (best > 0) { const [r, c] = pick(zs); return { type: 'fire', r, c, w: 'bomb' }; }
+    }
+  }
   const free = [];
   for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) if (!sh[r][c] && (r + c) % 2 === 0) free.push([r, c]);
   const any = [];

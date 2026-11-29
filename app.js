@@ -756,7 +756,7 @@
           if (!g.ready[S.me]) return { title: 'Розстав флот', hint: 'Перетягуй кораблі або перемішай, потім «Готовий».', mine: true };
           return { title: `${n} ще розставляє`, hint: 'Як буде готовий — почнете.' };
         }
-        return mine ? { title: 'Стріляй!', hint: 'Тицяй по морю суперника. Влучив — стріляєш ще.', mine: true } : { title: `Стріляє ${n}`, hint: 'Слідкуй за своїм морем внизу.' };
+        return mine ? { title: 'Стріляй!', hint: g.arsenal ? 'Обери зброю під полем або стріляй як звичайно.' : 'Тицяй по морю суперника. Влучив — стріляєш ще.', mine: true } : { title: `Стріляє ${n}`, hint: 'Слідкуй за своїм морем внизу.' };
     }
     return T;
   }
@@ -905,6 +905,9 @@
     durak: [
       { k: 'transfer', label: 'Правила', opts: [[false, 'Підкидний', 'Підкидаєш карти тих самих номіналів, що на столі.'], [true, 'Переводний', 'Поки нічого не побито, можна перевести хід картою того ж номіналу — і відбивається вже суперник.']] },
       { k: 'deck', label: 'Колода', opts: [[36, '36 карт', 'Від шістки до туза — класика.'], [52, '52 карти', 'Від двійки до туза: партія довша, козирів більше.']] },
+    ],
+    battleship: [
+      { k: 'mode', label: 'Режим', opts: [['classic', 'Класика', 'Звичайні постріли по одній клітинці.'], ['arsenal', 'Арсенал', 'Кожному по разу: бомба б’є квадрат 2×2, торпеда йде рядком до першого корабля, радар показує, скільки палуб у квадраті 3×3.']] },
     ],
   };
   let myOpts = store.get('kent.opts');
@@ -1411,6 +1414,31 @@
     if (mini) return grid;
     return `<div class="seawrap"><span></span><div class="sea-cols">${[...'АБВГДЕЖЗИК'].map(l => `<span>${l}</span>`).join('')}</div><div class="sea-rows">${Array.from({ length: 10 }, (_, i) => `<span>${i + 1}</span>`).join('')}</div>${grid}</div>`;
   }
+  // «Арсенал»: зброя на одну партію
+  const WEAP = {
+    shot: { name: 'Постріл', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7" fill="none" stroke="currentColor" stroke-width="2.4"/><circle cx="12" cy="12" r="2.4" fill="currentColor"/></svg>' },
+    bomb: { name: 'Бомба', tip: 'квадрат 2×2', icon: '<svg viewBox="0 0 24 24"><circle cx="11" cy="14" r="7" fill="currentColor"/><path d="M15 8l3-3" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/><path d="M19 3.5l.8 1.6 1.7.4-1.4 1 .3 1.8-1.4-.9-1.6.7.4-1.7-1.2-1.2 1.8-.2z" fill="var(--sun)"/></svg>' },
+    torpedo: { name: 'Торпеда', tip: 'увесь рядок', icon: '<svg viewBox="0 0 24 24"><rect x="3" y="9" width="15" height="6" rx="3" fill="currentColor"/><path d="M18 12l4-4v8z" fill="currentColor"/><path d="M1 12h2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' },
+    radar: { name: 'Радар', tip: 'зона 3×3', icon: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 12L19 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>' },
+  };
+  const bsWeapon = () => (S.g && S.g.arsenal && ui.bsW && S.g.ammo && S.g.ammo[ui.bsW] ? ui.bsW : 'shot');
+  // клітинки, які зачепить зброя, якщо цілитись у (r, c)
+  function weaponZone(w, r, c) {
+    const out = [];
+    if (w === 'bomb') { const r0 = Math.min(r, 8), c0 = Math.min(c, 8); for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) out.push([r0 + i, c0 + j]); }
+    else if (w === 'torpedo') for (let j = 0; j < 10; j++) out.push([r, j]);
+    else if (w === 'radar') { const r0 = Math.max(0, Math.min(r - 1, 7)), c0 = Math.max(0, Math.min(c - 1, 7)); for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) out.push([r0 + i, c0 + j]); }
+    else out.push([r, c]);
+    return out;
+  }
+  function arsenalBar(g, canShoot) {
+    const w = bsWeapon();
+    return `<div class="arsenal ${canShoot ? '' : 'off'}" role="radiogroup" aria-label="Зброя">${Object.entries(WEAP).map(([k, x]) => {
+      const left = k === 'shot' ? null : g.ammo[k];
+      const dis = !canShoot || (k !== 'shot' && !left);
+      return `<button role="radio" aria-checked="${w === k}" class="wpn ${w === k ? 'on' : ''} ${k !== 'shot' && !left ? 'used' : ''}" data-act="wpn" data-w="${k}" ${dis ? 'disabled' : ''}><i>${x.icon}</i><span>${x.name}</span></button>`;
+    }).join('')}</div>`;
+  }
   function fleetHtml(alive) {
     const all = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1], left = [...alive];
     return `<div class="fleet">${all.map(len => { const i = left.indexOf(len); const ok = i >= 0; if (ok) left.splice(i, 1); return `<i class="${ok ? '' : 'dead'}">${shipSvg(len, false, ok ? '' : 'wreck')}</i>`; }).join('')}</div>`;
@@ -1445,6 +1473,10 @@
         ${editing ? '<p class="bs-tip">Перетягни корабель пальцем. Тапни по ньому — повернеться.</p>' : ''}</div>`;
     }
     const canShoot = myTurn();
+    if (!canShoot || !g.arsenal) ui.bsW = null;
+    const wNow = bsWeapon();
+    // зі зброєю можна цілитись і в уже обстріляну клітинку, якщо зона ще має вільні
+    const zoneFree = (r, c) => weaponZone(wNow, r, c).some(([a, b]) => g.myShots[a][b] === 0) || wNow === 'radar';
     let h = '';
     const sunkKeys = [];
     for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) {
@@ -1452,7 +1484,7 @@
       if (s === 3) sunkKeys.push(r + ',' + c);
       const last = g.last && g.last.seat === me && g.last.r === r && g.last.c === c;
       const cls = ['w', s === 0 ? 'free' : '', s === 1 ? 'miss' : s === 2 ? 'hit' : s === 3 ? 'sunk' : '', last ? 'lastshot' : ''].join(' ');
-      h += s === 0 && canShoot ? `<button class="${cls}" data-act="fire" data-r="${r}" data-c="${c}" style="${ga(r, c)}" aria-label="${'АБВГДЕЖЗИК'[c]}${r + 1}"></button>` : `<span class="${cls}" data-r="${r}" data-c="${c}" style="${ga(r, c)}"></span>`;
+      h += canShoot && (s === 0 || (wNow !== 'shot' && zoneFree(r, c))) ? `<button class="${cls}" data-act="fire" data-r="${r}" data-c="${c}" style="${ga(r, c)}" aria-label="${'АБВГДЕЖЗИК'[c]}${r + 1}"></button>` : `<span class="${cls}" data-r="${r}" data-c="${c}" style="${ga(r, c)}"></span>`;
     }
     groupCells(sunkKeys).forEach(cells => {
       const fr = lastFresh && g.last.seat === me && cells.some(([r, c]) => r === g.last.r && c === g.last.c);
@@ -1460,9 +1492,12 @@
     });
     // наприкінці показуємо, де стояли вцілілі кораблі суперника
     (g.oppShips || []).filter(cells => !cells.every(([r, c]) => g.myShots[r][c] === 3)).forEach((cells, i) => { h += shipEl(cells, 'ghost', ui.endedNow ? 'reveal' : '', `--i:${i}`); });
+    // результати радара: рамка 3×3 і число цілих палуб, що там лишились на момент сканування
+    (g.radar || []).forEach(z => { h += `<i class="radar-box ${z.n ? '' : 'zero'}" style="grid-area:${z.r + 1}/${z.c + 1}/span 3/span 3" aria-label="Радар: ${z.n} ${z.n === 1 ? 'палуба' : z.n > 1 && z.n < 5 ? 'палуби' : 'палуб'}"><b>${z.n}</b></i>`; });
     return `<div class="bs-grids">
       <div class="tray"><div class="sea-label">Море ${n} <small>лишилось кораблів: ${g.oppAlive.length}</small></div>${sea(h, { target: canShoot, label: 'Море суперника' })}${fleetHtml(g.oppAlive)}
-        ${canShoot ? '<p class="bs-tip">Затисни палець — з’явиться приціл.</p>' : ''}</div>
+        ${g.arsenal ? arsenalBar(g, canShoot) : ''}
+        ${canShoot ? `<p class="bs-tip">${wNow === 'shot' ? 'Затисни палець — з’явиться приціл.' : `${WEAP[wNow].name}: ${WEAP[wNow].tip}. Тапни або затисни, щоб прицілитись.`}</p>` : ''}</div>
       <div class="tray"><div class="sea-label">Твоє море <small>живих: ${g.myAlive.length}</small></div>${mySea(true)}</div>
     </div>`;
   }
@@ -1476,9 +1511,27 @@
   function bsShotFx() {
     const g = S.g, pg = prev.g;
     if (!g.last || !pg || !fresh(pg.last, g.last) || g.phase !== 'play') return;
-    const mine = g.last.seat === S.me, { r, c } = g.last;
+    const mine = g.last.seat === S.me, w = g.last.w;
     const seaEl = $app.querySelector(mine ? '.sea.opp' : '.sea.own');
-    const cell = seaEl && seaEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+    if (!seaEl) return;
+    if (w === 'radar') return radarFx(seaEl, g.last.radar, mine);
+    if (w) {
+      const list = g.last.cells || [];
+      const step = w === 'torpedo' ? 75 : 45;
+      if (w === 'torpedo' && list.length) torpedoFx(seaEl, list, step);
+      if (!mine) toast(`${esc(oppName())}: ${WEAP[w].name.toLowerCase()}!`);
+      let sunkToast = false;
+      list.forEach(([r, c], i) => {
+        const cell = seaEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
+        if (!cell) return;
+        if (w === 'bomb') dropShell(cell, 300 + i * 40);
+        cell.style.visibility = 'hidden';
+        setTimeout(() => { cell.style.visibility = ''; cellFx(seaEl, cell, (mine ? g.myShots : g.incoming)[r][c], mine && !sunkToast && (sunkToast = true)); }, (w === 'bomb' ? 300 : 120) + i * step);
+      });
+      return;
+    }
+    const { r, c } = g.last;
+    const cell = seaEl.querySelector(`[data-r="${r}"][data-c="${c}"]`);
     if (!cell) return;
     const val = (mine ? g.myShots : g.incoming)[r][c];
     const cr = cell.getBoundingClientRect(), x = cr.left + cr.width / 2, y = cr.top + cr.height / 2;
@@ -1507,6 +1560,47 @@
         haptic('impactOccurred', 'light');
       }
     }, wait);
+  }
+
+  // ефект у клітинці після удару зброї: вибух або кола на воді
+  function cellFx(seaEl, cell, val, toastSunk) {
+    const cr = cell.getBoundingClientRect(), x = cr.left + cr.width / 2, y = cr.top + cr.height / 2;
+    if (val >= 2) {
+      cell.animate([{ transform: 'scale(1.7)', filter: 'brightness(2.2)' }, { transform: 'none', filter: 'none' }], { duration: 420, easing: 'ease-out' });
+      burst(x, y, ['#FFC83D', '#FF5B4F', '#FFF1D6', '#0F0828'], 10, cr.width * 2);
+      ring(x, y, cr.width * 1.5, '#FFC83D');
+      seaEl.animate([{ transform: 'none' }, { transform: 'translate(3px,-2px)' }, { transform: 'translate(-3px,2px)' }, { transform: 'none' }], { duration: 240 });
+      haptic('impactOccurred', 'heavy');
+      if (val === 3 && toastSunk) setTimeout(() => toast('Потопив!'), 300);
+    } else {
+      ring(x, y, cr.width * 1.1, '#FFF1D6');
+      cell.animate([{ transform: 'scale(.6)' }, { transform: 'none' }], { duration: 300, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+    }
+  }
+  // торпеда пливе рядком зліва до місця удару
+  function torpedoFx(seaEl, list, step) {
+    const a = seaEl.querySelector(`[data-r="${list[0][0]}"][data-c="0"]`), b = seaEl.querySelector(`[data-r="${list[list.length - 1][0]}"][data-c="${list[list.length - 1][1]}"]`);
+    if (!a || !b) return;
+    const ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const t = document.createElement('i');
+    t.className = 'torp';
+    t.innerHTML = WEAP.torpedo.icon;
+    Object.assign(t.style, { left: ar.left - ar.width + 'px', top: ar.top + 'px', width: ar.width * 1.2 + 'px', height: ar.height + 'px' });
+    document.body.appendChild(t);
+    const dx = br.left - ar.left + ar.width * 0.6;
+    t.animate([{ transform: 'translateX(0)', opacity: 0 }, { opacity: 1, offset: 0.15 }, { transform: `translateX(${dx}px)`, opacity: 1 }], { duration: 120 + list.length * step, easing: 'linear', fill: 'forwards' }).onfinish = () => t.remove();
+  }
+  function radarFx(seaEl, z, mine) {
+    if (!z) return;
+    const a = seaEl.querySelector(`[data-r="${z.r}"][data-c="${z.c}"]`), b = seaEl.querySelector(`[data-r="${z.r + 2}"][data-c="${z.c + 2}"]`);
+    if (!a || !b) return;
+    const ar = a.getBoundingClientRect(), br = b.getBoundingClientRect();
+    const x = (ar.left + br.right) / 2, y = (ar.top + br.bottom) / 2;
+    ring(x, y, (br.right - ar.left) * 0.9, '#34D9A6'); ring(x, y, (br.right - ar.left) * 0.9, '#34D9A6', 220);
+    seaEl.querySelector('.radar-box:last-of-type')?.animate([{ opacity: 0, transform: 'scale(1.4)' }, { opacity: 1, transform: 'none' }], { duration: 420, delay: 250, easing: 'cubic-bezier(.34,1.56,.64,1)', fill: 'backwards' });
+    haptic('impactOccurred', 'medium');
+    if (mine) setTimeout(() => toast(z.n ? `Радар: ${z.n} ${z.n === 1 ? 'палуба' : z.n < 5 ? 'палуби' : 'палуб'} у зоні` : 'Радар: у зоні пусто'), 450);
+    else toast(`${esc(oppName())} просканував твоє море радаром`);
   }
 
   // ---------- Морський бій: ручна розстановка ----------
@@ -1691,18 +1785,20 @@
     if (aim.r !== r || aim.c !== c) {
       aim.r = r; aim.c = c;
       for (const el of [seaEl, clone]) {
-        el.querySelectorAll('.aim, .aimline').forEach(x2 => x2.classList.remove('aim', 'aimline'));
+        el.querySelectorAll('.aim, .aimline, .aimzone').forEach(x2 => x2.classList.remove('aim', 'aimline', 'aimzone'));
         el.querySelectorAll(`[data-r="${r}"], [data-c="${c}"]`).forEach(x2 => x2.classList.add('aimline'));
         el.querySelector(`[data-r="${r}"][data-c="${c}"]`)?.classList.add('aim');
+        if (bsWeapon() !== 'shot') weaponZone(bsWeapon(), r, c).forEach(([a, b]) => el.querySelector(`[data-r="${a}"][data-c="${b}"]`)?.classList.add('aimzone'));
       }
       // підсвічуємо літеру стовпчика й цифру рядка на краях поля
       const wrap = seaEl.closest('.seawrap');
       wrap?.querySelectorAll('.sea-cols span, .sea-rows span').forEach(s => s.classList.remove('on'));
       wrap?.querySelector(`.sea-cols span:nth-child(${c + 1})`)?.classList.add('on');
       wrap?.querySelector(`.sea-rows span:nth-child(${r + 1})`)?.classList.add('on');
-      const free = S.g.myShots[r][c] === 0;
+      const w = bsWeapon();
+      const free = w === 'radar' || weaponZone(w, r, c).some(([a, b]) => S.g.myShots[a][b] === 0);
       lp.classList.toggle('no', !free);
-      lp.querySelector('.lp-lbl').textContent = `${COLS[c]}${r + 1}${free ? '' : ' · вже стріляв'}`;
+      lp.querySelector('.lp-lbl').textContent = `${w === 'torpedo' ? 'Рядок ' + (r + 1) : COLS[c] + (r + 1)}${free ? '' : w === 'shot' ? ' · вже стріляв' : ' · тут уже все'}`;
       haptic('selectionChanged');
     }
   }
@@ -1717,10 +1813,10 @@
     clearTimeout(a.t);
     if (!a.active) return;
     suppressClick = Date.now();
-    a.seaEl.querySelectorAll('.aim, .aimline').forEach(x => x.classList.remove('aim', 'aimline'));
+    a.seaEl.querySelectorAll('.aim, .aimline, .aimzone').forEach(x => x.classList.remove('aim', 'aimline', 'aimzone'));
     a.seaEl.closest('.seawrap')?.querySelectorAll('.on').forEach(s => s.classList.remove('on'));
     a.lp.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 160 }).onfinish = () => a.lp.remove();
-    if (!cancel && myTurn() && S.g.myShots[a.r][a.c] === 0) fire(a.r, a.c);
+    if (!cancel && myTurn() && (bsWeapon() === 'radar' || weaponZone(bsWeapon(), a.r, a.c).some(([x, y]) => S.g.myShots[x][y] === 0))) fire(a.r, a.c);
   }
   addEventListener('pointerup', e => endAim(e, false));
   addEventListener('pointercancel', e => endAim(e, true));
@@ -1733,6 +1829,8 @@
     shell.animate([{ transform: 'translate(-50%, calc(-50% - 90px)) scale(2.4)', opacity: 0 }, { opacity: 1, offset: 0.3 }, { transform: 'translate(-50%,-50%) scale(.5)', opacity: 1 }], { duration: dur, easing: 'cubic-bezier(.5,0,1,.6)' }).onfinish = () => shell.remove();
   }
   function fire(r, c) {
+    const w = bsWeapon();
+    if (w !== 'shot') { ui.bsW = null; mv({ type: 'fire', r, c, w }, 'heavy'); return; } // ефект зброї — коли відповість сервер
     const cell = $app.querySelector(`.sea.target [data-r="${r}"][data-c="${c}"]`);
     if (cell) { cell.classList.add('aimed'); dropShell(cell); ui.shotT = { r, c, t: performance.now() }; }
     mv({ type: 'fire', r, c }, 'medium');
@@ -2059,6 +2157,7 @@
         'По черзі стріляєте по морю суперника. Влучив — стріляєш ще. Мимо — хід переходить.',
         'Важко влучити пальцем? Затисни його на морі — з’явиться приціл зі збільшенням. Веди пальцем і відпусти, щоб вистрілити.',
         'Хто перший потопив увесь флот суперника — той виграв.',
+        'Режим «Арсенал» (обирається перед грою): кожному по разу бомба — квадрат 2×2, торпеда — йде рядком зліва до першого корабля, і радар — показує, скільки цілих палуб у квадраті 3×3. Радар забирає хід, бомба й торпеда — як звичайний постріл: влучив — стріляєш ще.',
       ] },
     chess: {
       fig: `<div class="fig-board chess">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const L = [[0, 1], [0, 3], [1, 0], [1, 4], [3, 0], [3, 4], [4, 1], [4, 3]].some(([a, b]) => a === r && b === c); return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${L ? 'target' : ''}" style="--i:${i % 8}">${i === 12 ? `${pieceHtml('w', 'n')}` : ''}</span>`; }).join('')}</div><small class="fig-cap">Кінь ходить буквою «Г» і перестрибує фігури</small>`,
@@ -2273,6 +2372,7 @@
       case 'gm-go': gPlace(); break;
       case 'dot': if (myTurn()) { instant(d, el); mv({ k: d.k, r: +d.r, c: +d.c }); } break;
       case 'rps': if (!S.g.mine && !isOver()) { instant(d, el); mv({ pick: d.p }, 'medium'); } break;
+      case 'wpn': { if (!myTurn()) break; ui.bsW = d.w === 'shot' || ui.bsW === d.w ? null : d.w; haptic('selectionChanged'); render(); break; }
       case 'fire': if (myTurn() && Date.now() - suppressClick > 400) fire(+d.r, +d.c); break;
       case 'bs': mv({ type: d.type }); break;
       case 'dk-card': if (Date.now() - suppressClick > 400) clickDurakCard(d.c); break;
