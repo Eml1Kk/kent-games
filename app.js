@@ -104,7 +104,7 @@
     ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws');
     ws.onopen = () => {
       retry = 0; wsReady = true;
-      ws.send(JSON.stringify({ t: 'hello', initData: tg ? tg.initData : '', guest: { id: guestId, name: guestName } }));
+      ws.send(JSON.stringify({ t: 'hello', initData: tg ? tg.initData : '', guest: { id: guestId, name: guestName }, mascot: myMascot }));
       const rejoin = S.room ? S.room.id : pendingRoom;
       if (rejoin) ws.send(JSON.stringify({ t: 'join', room: rejoin }));
       queue.splice(0).forEach(m => ws.send(m));
@@ -125,8 +125,12 @@
       if (same && S.room.drawOffer === S.me && m.room.drawOffer === null && !m.room.end) toast(`${(m.room.players[1 - S.me] || {}).name || 'Суперник'} відмовився від нічиєї`);
       S.room = m.room; S.g = m.g; S.me = m.room.me; S.screen = 'room';
       pendingRoom = null;
-      if (!prev.g || prev.g.winner !== S.g.winner) ui.sel = null;
-      if (same && S.g.turn === S.me && !wasMyTurn && !isOver()) haptic('impactOccurred', 'soft');
+      if (!prev.g || prev.g.winner !== S.g?.winner) ui.sel = null;
+      if (same && S.g && S.g.turn === S.me && !wasMyTurn && !isOver()) haptic('impactOccurred', 'soft');
+      // кент запропонував гру за столом
+      const pr = m.room.proposal;
+      if (pr && pr.by !== S.me && JSON.stringify(pr) !== JSON.stringify(ui.lastProposal)) { haptic('notificationOccurred', 'warning'); sfx.play('turn'); }
+      ui.lastProposal = pr;
       if (prev.g && isOver() && (prev.g.winner === null || prev.g.winner === undefined)) {
         const won = S.g.winner === S.me;
         haptic('notificationOccurred', won ? 'success' : 'warning');
@@ -213,6 +217,14 @@
   function render() {
     if (tg) S.screen === 'room' ? tg.BackButton.show() : tg.BackButton.hide();
     if (S.screen === 'home') return renderHome();
+    if (!S.room.game) return renderTable();
+    const sp = S.room.spin;
+    if (sp && sp.game === S.room.game && ui.spinShown !== sp.t && Date.now() - sp.t < 6000) {
+      ui.spinShown = sp.t;
+      $app.classList.add('dim');
+      return showRoulette(S.room.game, () => { $app.classList.remove('dim'); render(); });
+    }
+    if (document.querySelector('.roulette:not(.closing)')) return; // рулетка ще крутиться — гру покажемо після неї
     $app.style.setProperty('--c', GAMES[S.room.game].color);
     if (!S.room.players[1] || !S.room.players[0]) return renderLobby();
     renderGame();
@@ -251,6 +263,7 @@
     const lvIdx = Math.max(0, LEVELS.findIndex(l => l[0] === ui.level));
     $app.innerHTML = `
       <section class="hero">
+        <button class="me-masc" data-act="mascot" aria-label="Твій маскот — змінити">${mascotSvg(myMascot)}</button>
         <h1>Пограємо?</h1>
         <p><span class="hi">${helloText()}</span> <span class="swap"><span class="t-friend">Створиш кімнату, кинеш кенту посилання — і погнали.</span><span class="t-bot">Бот уже чекає — тицяй гру і граєш.</span></span></p>
       </section>
@@ -265,6 +278,10 @@
           ${LEVELS.map(([k, e, nm]) => `<button role="radio" aria-checked="${ui.level === k}" class="${ui.level === k ? 'on' : ''}" data-act="level" data-l="${k}"><span class="mi">${e}</span>${nm}</button>`).join('')}
         </div>
       </div></div>
+      <button class="table-cta" data-act="new-table">
+        <span class="tc-masc">${mascotSvg(myMascot)}${ui.mode === 'bot' ? mascotSvg({ c: 5, f: 4, h: 6 }) : '<span class="tc-empty">?</span>'}</span>
+        <span class="tc-txt"><b>${ui.mode === 'bot' ? 'Серія з ботом' : 'Стіл на вечір'}</b><small>${ui.mode === 'bot' ? 'Різні ігри, спільний рахунок, рулетка' : 'Одне посилання — граєте що завгодно, рахунок спільний'}</small></span>
+      </button>
       <ul class="games">
         ${Object.entries(GAMES).map(([k, g], i) => `
           <li class="${g.wide ? 'wide' : ''}" style="--i:${i}"><button class="tile" style="--tc:${g.color}" data-act="create" data-game="${k}">
@@ -350,8 +367,9 @@
 
   function avatar(p, seat) {
     const sw = swatch(seat);
-    const inner = p && p.bot ? `<span class="bot-ico">${ICON.bot}</span>` : p && p.photo ? `<img src="${esc(p.photo)}" alt="">` : esc((p?.name || '?').trim()[0] || '?').toUpperCase();
-    return `<span class="ava" style="background:${seat === S.me ? 'var(--sun)' : 'var(--lilac)'}">${inner}${sw ? `<span class="sw" style="background:${sw}"></span>` : ''}</span>`;
+    const m = seat === S.me ? myMascot : p && p.mascot;
+    const inner = m ? mascotSvg(m) : p && p.bot ? `<span class="bot-ico">${ICON.bot}</span>` : esc((p?.name || '?').trim()[0] || '?').toUpperCase();
+    return `<span class="ava ${m ? 'has-m' : ''}" style="background:${seat === S.me ? 'var(--sun)' : 'var(--lilac)'}">${inner}${sw ? `<span class="sw" style="background:${sw}"></span>` : ''}</span>`;
   }
 
   function versus() {
@@ -781,15 +799,196 @@
     else if (game === 'battleship') why = w === S.me ? 'Весь флот суперника на дні.' : 'Твій флот на дні.';
     else if (game === 'durak' && w === 'draw') why = 'Обидва скинули карти одночасно.';
     const mine = r.rematch[S.me], theirs = r.rematch[1 - S.me];
+    const ser = r.series || {}, champ = ser.champion !== null && ser.champion !== undefined;
+    const evening = ser.target ? `Рахунок вечора ${r.scores[S.me]} : ${r.scores[1 - S.me]}, граємо до ${ser.target}.` : '';
+    let btns;
+    if (champ) btns = `<button class="btn go" data-act="table">${ser.champion === S.me ? 'Забрати кубок' : 'До столу'}</button>`;
+    else btns = `${ser.mix ? '<button class="btn go" data-act="spin">Далі: рулетка</button>' : ''}
+        ${mine ? `<span class="muted">Чекаємо, поки ${n} погодиться</span>` : `<button class="btn ${ser.mix ? '' : 'go'}" data-act="rematch">${theirs ? 'Погнали!' : 'Ще раз'}</button>`}
+        <button class="btn ghost" data-act="table">Інша гра</button>`;
     return `<div class="result">
       <div class="stamp ${cls}">${title}</div>
       ${why ? `<p class="why">${why}</p>` : ''}
-      ${theirs && !mine ? `<p class="wait">${n} хоче реванш</p>` : ''}
-      <div class="row">
-        ${mine ? `<span class="muted">Чекаємо, поки ${n} погодиться</span>` : `<button class="btn go" data-act="rematch">${theirs ? 'Погнали!' : 'Ще раз'}</button>`}
-        <button class="btn ghost" data-act="home">До меню</button>
-      </div>
+      ${evening ? `<p class="why">${evening}</p>` : ''}
+      ${champ ? `<p class="wait">${ser.champion === S.me ? 'Серію виграно!' : `Серію виграв ${n}`}</p>` : theirs && !mine ? `<p class="wait">${n} хоче реванш</p>` : ''}
+      <div class="row">${btns}</div>
     </div>`;
+  }
+
+  // ---------- Маскоти ----------
+  // Кент-боб: круглий персонаж із чорнильним контуром. Налаштовується колір, обличчя і шапка.
+  const MC = ['#FF5B4F', '#4FA3FF', '#FFC83D', '#34D9A6', '#FF7BC5', '#B69CFF', '#FFF1D6', '#FF9447'];
+  const MK = 'stroke="#0F0828" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+  const FACES = [
+    `<circle cx="24" cy="33" r="2.7" fill="#0F0828"/><circle cx="40" cy="33" r="2.7" fill="#0F0828"/><path d="M26.5 40c3.4 4 7.6 4 11 0" fill="none" ${MK}/>`,
+    `<path d="M17.5 29h12.5v4.6a3.4 3.4 0 0 1-3.4 3.4h-5.7a3.4 3.4 0 0 1-3.4-3.4zM34 29h12.5v4.6a3.4 3.4 0 0 1-3.4 3.4h-5.7a3.4 3.4 0 0 1-3.4-3.4z" fill="#0F0828"/><path d="M30 30.5h4" ${MK}/><path d="M28 42.5c3.2 1.4 6.2.8 9-2" fill="none" ${MK}/>`,
+    `<path d="M20.5 34c2.3 2.2 5 2.2 7 0M36.5 34c2.3 2.2 5 2.2 7 0" fill="none" ${MK}/><circle cx="32" cy="42.5" r="2.2" fill="#0F0828"/>`,
+    `<path d="M19.5 27.5l8.5 3.3M44.5 27.5L36 30.8" fill="none" ${MK} stroke-width="2.8"/><circle cx="24.5" cy="34.5" r="2.4" fill="#0F0828"/><circle cx="39.5" cy="34.5" r="2.4" fill="#0F0828"/><path d="M27 44c3.4-3.2 6.6-3.2 10 0" fill="none" ${MK}/>`,
+    `<rect x="16.5" y="27" width="31" height="12.5" rx="6.2" fill="#0F0828"/><circle cx="25" cy="33.2" r="2.7" fill="#34D9A6"/><circle cx="39" cy="33.2" r="2.7" fill="#34D9A6"/><path d="M28 45h8" ${MK}/>`,
+  ];
+  const HATS = [
+    '',
+    `<path d="M18 19c0-8.6 6-13.6 14-13.6S46 10.4 46 19z" fill="#4FA3FF" ${MK}/><path d="M31 17.6c8.6-2.6 16-2.2 23 1.4-6.6 2.6-14.4 3.4-23 2.2z" fill="#4FA3FF" ${MK}/><circle cx="32" cy="5.6" r="1.8" fill="#FFC83D" ${MK} stroke-width="1.6"/>`,
+    `<path d="M19 18.5L20 5l6.6 6.6L32 2.6l5.4 9L44 5l1 13.5z" fill="#FFC83D" ${MK}/><circle cx="32" cy="13.6" r="2" fill="#FF5B4F"/>`,
+    `<path d="M16.5 20c0-9.8 6.8-15 15.5-15s15.5 5.2 15.5 15z" fill="#FF5B4F" ${MK}/><rect x="15.5" y="16.6" width="33" height="5.4" rx="2.7" fill="#D9423A" ${MK}/><circle cx="32" cy="4.4" r="3.6" fill="#FFF1D6" ${MK}/>`,
+    `<path d="M20.5 18c-5-4.6-5.6-10-3-14.4 2.8 4.4 5.8 7.4 8.6 9.2zM43.5 18c5-4.6 5.6-10 3-14.4-2.8 4.4-5.8 7.4-8.6 9.2z" fill="#FF5B4F" ${MK}/>`,
+    `<path d="M12.5 33C12.5 18 20.6 9.5 32 9.5S51.5 18 51.5 33" fill="none" ${MK} stroke-width="3.4"/><rect x="7.5" y="27" width="9" height="14" rx="3.6" fill="#FF7BC5" ${MK}/><rect x="47.5" y="27" width="9" height="14" rx="3.6" fill="#FF7BC5" ${MK}/>`,
+    `<path d="M32 13V4.6" ${MK}/><circle cx="32" cy="4.2" r="3.2" fill="#FFC83D" ${MK}/>`,
+  ];
+  const HAT_NAMES = ['Без шапки', 'Кепка', 'Корона', 'Шапка', 'Ріжки', 'Навушники', 'Антена'];
+  const FACE_NAMES = ['Усмішка', 'Окуляри', 'Сонний', 'Сердитий', 'Екран'];
+  const COLOR_NAMES = ['Томат', 'Небо', 'Сонце', 'М’ята', 'Жуйка', 'Бузок', 'Крем', 'Апельсин'];
+  function mascotSvg(m, cls = '') {
+    m = m || { c: 5, f: 0, h: 0 };
+    const col = MC[m.c] || MC[5];
+    return `<svg class="masc ${cls}" viewBox="0 0 64 64" aria-hidden="true">
+      <ellipse cx="23" cy="55.5" rx="6.2" ry="3.4" fill="#0F0828"/><ellipse cx="41" cy="55.5" rx="6.2" ry="3.4" fill="#0F0828"/>
+      <path d="M32 12.5c12.6 0 21 8.8 21 21.6 0 12.8-8.6 21.4-21 21.4s-21-8.6-21-21.4C11 21.3 19.4 12.5 32 12.5z" fill="${col}" ${MK}/>
+      <path d="M19.5 24.5c2-4.4 5.6-7 10-7.8" fill="none" stroke="#FFF" stroke-opacity=".55" stroke-width="2.6" stroke-linecap="round"/>
+      <circle cx="20.5" cy="40.5" r="3.2" fill="#FF7BC5" opacity=".55"/><circle cx="43.5" cy="40.5" r="3.2" fill="#FF7BC5" opacity=".55"/>
+      ${FACES[m.f] || FACES[0]}${HATS[m.h] || ''}
+    </svg>`;
+  }
+  // Свій маскот живе в пам'яті телефона; при першому запуску — випадковий
+  let myMascot = store.get('kent.mascot');
+  try { myMascot = typeof myMascot === 'string' ? JSON.parse(myMascot) : myMascot; } catch { myMascot = null; }
+  if (!myMascot || typeof myMascot.c !== 'number') { myMascot = { c: Math.floor(Math.random() * 8), f: Math.floor(Math.random() * 4), h: Math.floor(Math.random() * 6) }; store.set('kent.mascot', JSON.stringify(myMascot)); }
+  function setMascot(part, v) {
+    myMascot = { ...myMascot, [part]: v };
+    store.set('kent.mascot', JSON.stringify(myMascot));
+    if (S.room) send({ t: 'mascot', mascot: myMascot });
+    const hero = document.querySelector('.hero .me-masc');
+    if (hero) hero.innerHTML = mascotSvg(myMascot);
+  }
+  function openMascot() {
+    document.getElementById('sheet')?.remove();
+    const el = document.createElement('div');
+    el.id = 'sheet';
+    const row = (part, list, names, draw) => `<div class="mrow" role="radiogroup" aria-label="${{ c: 'Колір', f: 'Обличчя', h: 'Шапка' }[part]}">${list.map((_, i) => `<button role="radio" aria-checked="${myMascot[part] === i}" class="mopt ${myMascot[part] === i ? 'on' : ''}" data-mp="${part}" data-mv="${i}" aria-label="${names[i]}">${draw(i)}</button>`).join('')}</div>`;
+    const paint = () => {
+      el.querySelector('.mprev').innerHTML = mascotSvg(myMascot);
+      el.querySelector('.mrows').innerHTML = `
+        <h3>Колір</h3>${row('c', MC, COLOR_NAMES, i => `<span class="sw" style="background:${MC[i]}"></span>`)}
+        <h3>Обличчя</h3>${row('f', FACES, FACE_NAMES, i => mascotSvg({ ...myMascot, f: i, h: 0 }))}
+        <h3>Шапка</h3>${row('h', HATS, HAT_NAMES, i => mascotSvg({ ...myMascot, h: i }))}`;
+    };
+    el.innerHTML = `<div class="sh-bg"></div>
+      <section class="sh masc-sh" role="dialog" aria-modal="true" aria-label="Твій маскот">
+        <div class="sh-grab"></div>
+        <header><h2>Твій маскот</h2></header>
+        <div class="mprev"></div>
+        <div class="mrows"></div>
+        <button class="btn go" data-sh="close" style="--c:var(--sun)">Готово</button>
+      </section>`;
+    document.body.appendChild(el);
+    paint();
+    el.addEventListener('click', e => {
+      const o = e.target.closest('[data-mp]');
+      if (o) {
+        setMascot(o.dataset.mp, +o.dataset.mv);
+        paint();
+        el.querySelector('.mprev .masc').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.18) rotate(-6deg)' }, { transform: 'scale(1)' }], { duration: 360, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+        haptic('selectionChanged');
+        return;
+      }
+      if (e.target.closest('[data-sh="close"]') || e.target.classList.contains('sh-bg')) closeHelp();
+    });
+    el.querySelector('.sh-bg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+    el.querySelector('.sh').animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1.05)' });
+    if (tg) tg.BackButton.show();
+    haptic('impactOccurred', 'light');
+  }
+
+  // ---------- Стіл на вечір ----------
+  // Одне посилання — і граєте скільки завгодно: обираєте гру, рахунок вечора спільний.
+  function renderTable() {
+    const r = S.room, me = S.me, o = 1 - me, n = esc(oppName());
+    const mp = r.players[me], op = r.players[o];
+    const ser = r.series || { target: 0, mix: false, champion: null };
+    const champ = ser.champion;
+    const key = r.id + '|table';
+    $app.className = 'table-screen' + (ui.tableKey === key ? '' : ' enter');
+    ui.tableKey = key; lastRoomId = null; prev.g = null;
+    $app.style.setProperty('--c', 'var(--sun)');
+    const seat = (p, i, mine) => p
+      ? `<div class="seat ${mine ? 'mine' : ''} ${!p.online ? 'off' : ''} ${champ === i ? 'champ' : champ !== null ? 'lost' : ''}">
+          <button class="seat-masc" ${mine ? 'data-act="mascot" aria-label="Змінити маскота"' : 'tabindex="-1" aria-hidden="true"'}>${mascotSvg(mine ? myMascot : p.mascot)}${champ === i ? `<span class="champ-crown">${ICON.crown}</span>` : ''}</button>
+          <span class="seat-nm">${mine ? 'Ти' : esc(p.name)}</span>
+          ${!mine && !p.online && !p.bot ? '<span class="seat-st">не в мережі</span>' : ''}
+        </div>`
+      : `<div class="seat empty"><div class="seat-masc ghost-seat"><span>?</span></div><span class="seat-nm">Тут сяде кент</span></div>`;
+    const target = ser.target ? `<span class="goal">граємо до ${ser.target}</span>` : '<span class="goal">вільна гра</span>';
+    let center;
+    if (champ !== null) {
+      const iWon = champ === me;
+      center = `<div class="champ-card ${iWon ? 'win' : 'lose'}"><h2>${iWon ? 'Ти — чемпіон вечора!' : `${n} — чемпіон вечора`}</h2>
+        <p>Рахунок ${r.scores[me]} : ${r.scores[o]}. Реванш?</p><button class="btn go" data-act="new-series">Нова серія</button></div>`;
+    } else if (!op) {
+      center = `<div class="invite-card"><h2>Клич кента за стіл</h2><p>Одне посилання на весь вечір: ігри обираєте вже тут, нових посилань не треба.</p>
+        <div class="code" aria-label="Код столу ${esc(r.id)}">${[...r.id].map(ch => `<span>${esc(ch)}</span>`).join('')}</div>
+        <div class="row"><button class="btn go" data-act="share">Покликати кента</button><button class="btn ghost" data-act="copy">Скопіювати посилання</button></div></div>`;
+    } else if (r.proposal) {
+      const g = GAMES[r.proposal.game];
+      center = r.proposal.by === me
+        ? `<div class="bubble mine"><p>Ти пропонуєш <b>${esc(g.name)}</b>. Чекаємо, що скаже ${n}.</p><button class="btn ghost" data-act="decline">Скасувати</button></div>`
+        : `<div class="bubble theirs" style="--c:${g.color}"><p>${n} хоче зіграти в <b>${esc(g.name)}</b></p><div class="row"><button class="btn go" data-act="accept">Граємо</button><button class="btn ghost" data-act="decline">Іншу гру</button></div></div>`;
+    } else center = '';
+    const canPick = !!op && champ === null;
+    const T = [[0, 'Вільна'], [3, 'До 3'], [5, 'До 5'], [7, 'До 7']];
+    const tIdx = Math.max(0, T.findIndex(t => t[0] === ser.target));
+    const hist = (r.history || []).map(h => `<span class="hchip ${h.w === 'draw' ? 'd' : h.w === me ? 'w' : 'l'}" title="${esc(GAMES[h.g]?.name || '')}">${esc(GAMES[h.g]?.name || '')}</span>`).join('');
+    $app.innerHTML = `
+      <div class="top">
+        <button class="back" data-act="home">${BACK}Меню</button>
+        <span class="top-r"><button class="helpbtn snd ${sfx.on ? '' : 'off'}" data-act="sound" aria-label="Звук" aria-pressed="${sfx.on}">${ICON.sound}</button><span class="gamechip" style="--c:var(--sun)">Стіл ${esc(r.id)}</span></span>
+      </div>
+      <section class="board-tablo" aria-label="Рахунок вечора">
+        ${seat(mp, me, true)}
+        <div class="tablo-score"><div class="score big"><b data-s="me">${r.scores[me]}</b><i>:</i><b data-s="opp">${r.scores[o]}</b></div>${target}</div>
+        ${seat(op, o, false)}
+      </section>
+      ${center}
+      ${champ === null ? `<section class="series">
+        <div class="seg target" role="radiogroup" aria-label="До скількох перемог" style="--n:4;--idx:${tIdx}">
+          <span class="pill" aria-hidden="true"></span>
+          ${T.map(([v, nm]) => `<button role="radio" aria-checked="${ser.target === v}" class="${ser.target === v ? 'on' : ''}" data-act="target" data-v="${v}">${nm}</button>`).join('')}
+        </div>
+        <button class="mixbtn ${ser.mix ? 'on' : ''}" data-act="mix" aria-pressed="${ser.mix}"><span class="sw-dot"></span>Мікс: гру обирає рулетка</button>
+      </section>` : ''}
+      ${canPick && ser.mix && !r.proposal ? '<button class="btn go spinbtn" data-act="spin">Крутити рулетку</button>' : ''}
+      ${canPick ? `<h3 class="pick-h">${ser.mix ? 'Або обери сам' : 'У що граємо?'}</h3>
+      <ul class="games mini">${Object.entries(GAMES).map(([k, g], i) => `<li style="--i:${i}"><button class="tile ${r.proposal && r.proposal.game === k ? 'proposed' : ''}" style="--tc:${g.color}" data-act="pick" data-game="${k}">${g.art}<span class="tname">${g.name}</span></button></li>`).join('')}</ul>` : ''}
+      ${hist ? `<section class="hist"><h3>Партії вечора</h3><div class="hchips">${hist}</div></section>` : ''}`;
+  }
+
+  // «Мікс»: перед грою — рулетка з назвами ігор, що зупиняється на випадковій
+  function showRoulette(game, done) {
+    const keys = Object.keys(GAMES);
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const items = Array.from({ length: 16 }, (_, i) => keys[(i * 7 + Math.floor(Math.random() * keys.length)) % keys.length]).filter(k => k !== game);
+    items.push(game);
+    const el = document.createElement('div');
+    el.className = 'roulette';
+    el.innerHTML = `<div class="rl-win"><div class="rl-reel">${items.map(k => `<div class="rl-item" style="--tc:${GAMES[k].color}">${GAMES[k].art}<span>${GAMES[k].name}</span></div>`).join('')}</div></div><p class="rl-cap">Рулетка обирає гру…</p>`;
+    document.body.appendChild(el);
+    const H = 84, reel = el.querySelector('.rl-reel'), last = items.length - 1;
+    const dur = reduce ? 1 : 1700;
+    el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, fill: 'both' });
+    reel.animate([{ transform: 'translateY(0)' }, { transform: `translateY(${-last * H}px)` }], { duration: dur, easing: 'cubic-bezier(.12,.75,.2,1)', fill: 'forwards' });
+    sfx.play && sfx.play('turn');
+    setTimeout(() => {
+      el.querySelector('.rl-cap').textContent = `Граємо в «${GAMES[game].name}»!`;
+      el.querySelector('.rl-win').animate([{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+      haptic('impactOccurred', 'heavy');
+    }, dur);
+    setTimeout(() => {
+      // спершу позначаємо «закривається», щоб гра намалювалась одразу, а затемнення прибираємо таймером
+      // (не onfinish — у фоновій вкладці анімація може не дограти, і шар завис би поверх гри)
+      el.classList.add('closing');
+      el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, fill: 'forwards' });
+      setTimeout(() => el.remove(), 220);
+      done();
+    }, dur + (reduce ? 300 : 650));
   }
 
   // ---------- Хрестики-нолики ----------
@@ -1963,7 +2162,17 @@
     const d = el.dataset;
     switch (d.act) {
       case 'create': if ($app.classList.contains('leaving')) break; leaveHome(el); send({ t: 'create', game: d.game, vsBot: ui.mode === 'bot', level: ui.level }); haptic('impactOccurred', 'medium'); break;
-      case 'mode': setMode(d.m); break;
+      case 'mode': setMode(d.m); $app.querySelector('.table-cta') && renderHome(); break;
+      case 'mascot': openMascot(); break;
+      case 'new-table': if ($app.classList.contains('leaving')) break; leaveHome(el); send({ t: 'create', vsBot: ui.mode === 'bot', level: ui.level }); haptic('impactOccurred', 'medium'); break;
+      case 'pick': send({ t: 'pick', game: d.game }); haptic('impactOccurred', 'light'); el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 220 }); break;
+      case 'accept': send({ t: 'accept' }); haptic('impactOccurred', 'medium'); break;
+      case 'decline': send({ t: 'decline' }); break;
+      case 'spin': send({ t: 'spin' }); haptic('impactOccurred', 'medium'); break;
+      case 'table': send({ t: 'table' }); break;
+      case 'target': send({ t: 'series', target: +d.v }); setSeg($app.querySelector('.seg.target'), 'v', d.v); haptic('selectionChanged'); break;
+      case 'mix': send({ t: 'series', mix: !(S.room.series && S.room.series.mix) }); haptic('selectionChanged'); break;
+      case 'new-series': send({ t: 'new-series' }); haptic('impactOccurred', 'medium'); break;
       case 'level': setLevel(d.l); break;
       case 'help': openHelp(d.game); break;
       case 'sound': { const on = sfx.toggle(); el.classList.toggle('off', !on); el.setAttribute('aria-pressed', on); toast(on ? 'Звук увімкнено' : 'Звук вимкнено'); break; }
@@ -2003,7 +2212,7 @@
 
   function share() {
     const link = S.room.invite;
-    const text = `Го в «${GAMES[S.room.game].name}»? Кімната ${S.room.id}`;
+    const text = S.room.game ? `Го в «${GAMES[S.room.game].name}»? Кімната ${S.room.id}` : `Сідай за стіл — граємо що захочемо. Стіл ${S.room.id}`;
     if (tg) return tg.openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`);
     if (navigator.share) return navigator.share({ title: 'Пограємо?', text, url: link }).catch(() => {});
     copy(link);
