@@ -287,14 +287,19 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .stone.lastmv { box-shadow: 0 0 0 2.5px var(--cream); }
 .stone.win { background: var(--sun); }
 .stone.winpop { animation: winPop .5s var(--pop) both; animation-delay: calc(var(--i) * 110ms + .5s); }
-/* «5 в ряд»: приціл — менша лупа, клітинка під прицілом і напівпрозорий камінь, куди ляже хід */
-.gomoku .board { touch-action: none; }
-.gomoku .sq.aim { background: rgba(255, 255, 255, .45); }
-.stone.ghost { opacity: .55; border-style: dashed; animation: none; }
-.loupe.small { width: 104px; height: 104px; border-width: 3px; }
-.loupe.small .cross { width: 22px; height: 22px; }
-.loupe.small .cross::before { top: -7px; bottom: -7px; } .loupe.small .cross::after { left: -7px; right: -7px; }
-.loupe .lp-in .gomoku { position: absolute; inset: 0; }
+/* «5 в ряд»: тап — привид каменя + хрест через рядок і стовпець; другий тап або кнопка — хід */
+.gomoku .board { touch-action: none; position: relative; }
+.gomoku .gx { position: absolute; z-index: 0; pointer-events: none; opacity: 0; transition: opacity .15s, transform .12s ease-out; background: rgba(255, 255, 255, .5); }
+.gomoku .gx-r { left: 0; right: 0; top: 0; height: calc(100% / 15); transform: translateY(calc(var(--gr, 7) * 100%)); box-shadow: inset 0 0 0 1.5px rgba(15, 8, 40, .35); }
+.gomoku .gx-c { top: 0; bottom: 0; left: 0; width: calc(100% / 15); transform: translateX(calc(var(--gc, 7) * 100%)); box-shadow: inset 0 0 0 1.5px rgba(15, 8, 40, .35); }
+.gomoku .board.sel .gx { opacity: 1; }
+.gomoku .sq.aim { z-index: 3; }
+.stone.ghost { z-index: 4; opacity: .7; border-style: dashed; animation: ghostPulse 1s ease-in-out infinite alternate; }
+@keyframes ghostPulse { from { transform: scale(.86); } to { transform: scale(1.06); } }
+.gm-go { display: block; margin: 12px auto 0; min-height: 48px; padding: 0 26px; border-radius: 999px; border: 3px solid var(--ink); background: var(--sun); color: var(--ink); font: inherit; font-weight: 800; font-size: 17px; box-shadow: 0 5px 0 var(--ink); visibility: hidden; opacity: 0; transform: translateY(6px); transition: opacity .15s, transform .15s, visibility 0s .15s; }
+.gm-go.on { visibility: visible; opacity: 1; transform: none; transition: opacity .15s, transform .15s; }
+.gm-go:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--ink); }
+@media (prefers-reduced-motion: reduce) { .stone.ghost { animation: none; } }
 
 /* ---------- 4 в ряд ---------- */
 .c4 { position: relative; background: var(--sky); border: 3px solid var(--ink); border-radius: 20px; padding: 8px; box-shadow: 0 6px 0 var(--ink); }

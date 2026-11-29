@@ -746,7 +746,7 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
-      case 'gomoku': return { ...T, hint: myTurn() ? 'Затисни палець на полі — з’явиться приціл.' : 'Збери п’ять підряд у будь-який бік.' };
+      case 'gomoku': return { ...T, hint: myTurn() ? (gSelValid() ? 'Тапни ще раз або «Поставити». Веди пальцем — підправиш.' : 'Тапни клітинку — покажу, куди ляже камінь.') : 'Збери п’ять підряд у будь-який бік.' };
       case 'rps': {
         if (!g.mine) return { title: g.oppPicked ? `${n} уже обрав` : 'Обирай!', mine: true, hint: `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}, граємо до ${g.to}` };
         return { title: `Чекаємо ${n}`, hint: `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}, граємо до ${g.to}` };
@@ -1148,88 +1148,91 @@
       const last = g.last && g.last[0] === r && g.last[1] === c;
       html += `<button class="sq ${edge}" data-act="gm" data-r="${r}" data-c="${c}" aria-label="${r + 1}:${c + 1}">${v === null ? '' : `<span class="stone ${v === g.first ? 's0' : 's1'} ${win.has(r + ',' + c) ? 'win' : ''} ${win.has(r + ',' + c) && ui.endedNow ? 'winpop' : ''} ${last ? 'lastmv' : ''} ${last && isNew ? 'placed' : ''}" style="--i:${winArr.indexOf(r + ',' + c)};${last && isNew ? optStyle('g' + r + ',' + c) : ''}"></span>`}</button>`;
     }
-    return `<div class="tray gomoku"><div class="board">${html}</div></div>`;
+    const sel = gSelValid() ? ui.gSel : null;
+    if (!sel) ui.gSel = null;
+    return `<div class="tray gomoku"><div class="board ${myTurn() && !isOver() ? 'mine' : ''}"><i class="gx gx-r"></i><i class="gx gx-c"></i>${html}</div>
+      <button class="gm-go" data-act="gm-go" aria-hidden="true" tabindex="-1">Поставити</button></div>`;
   }
 
-  // ---------- П'ять у ряд: приціл під пальцем ----------
-  // Поле 15×15 — клітинка ~20px, палець накриває кілька. Затисни або поведи пальцем —
-  // з'явиться невелика лупа з хрестиком і «привидом» каменя; відпустив — камінь став.
-  // Швидкий тап, як і раніше, ставить одразу.
-  let gAim = null;
+  // ---------- П'ять у ряд: вибір клітинки + підтвердження ----------
+  // Клітинка ~20px, палець накриває кілька — тому хід у два кроки:
+  // тап показує «привид» каменя і хрест через увесь рядок і стовпець (видно з-під пальця),
+  // другий тап по тій самій клітинці або кнопка «Поставити» — хід.
+  // Якщо вести пальцем, вибір повзе повільніше за палець (як трекпад) — легко влучити точно.
+  const gKey = () => S.room ? S.room.id + ':' + (S.room.history || []).length : '';
+  function gSelValid() {
+    const s = ui.gSel;
+    return !!(s && S.g && s.key === gKey() && myTurn() && !isOver() && S.g.b[s.r] && S.g.b[s.r][s.c] === null);
+  }
+  function gPaint() {
+    const board = $app.querySelector('.gomoku .board'), go = $app.querySelector('.gm-go');
+    if (!board) return;
+    board.querySelectorAll('.ghost').forEach(x => x.remove());
+    board.querySelectorAll('.sq.aim').forEach(x => x.classList.remove('aim'));
+    const s = gSelValid() ? ui.gSel : null;
+    board.classList.toggle('sel', !!s);
+    const hp = $app.querySelector('.status .hint');
+    if (hp && myTurn()) hp.textContent = s ? 'Тапни ще раз або «Поставити». Веди пальцем — підправиш.' : 'Тапни клітинку — покажу, куди ляже камінь.';
+    if (go) { go.classList.toggle('on', !!s); go.setAttribute('aria-hidden', s ? 'false' : 'true'); go.tabIndex = s ? 0 : -1; }
+    if (!s) return;
+    board.style.setProperty('--gr', s.r); board.style.setProperty('--gc', s.c);
+    const sq = board.querySelector(`[data-r="${s.r}"][data-c="${s.c}"]`);
+    if (sq) { sq.classList.add('aim'); sq.insertAdjacentHTML('beforeend', `<span class="stone ghost ${S.me === S.g.first ? 's0' : 's1'}"></span>`); }
+    if (go) go.textContent = `Поставити · ${'ABCDEFGHJKLMNOP'[s.c]}${15 - s.r}`;
+  }
+  function gSelect(r, c) {
+    if (S.g.b[r][c] !== null) { haptic('notificationOccurred', 'error'); return false; }
+    const was = ui.gSel && ui.gSel.key === gKey() && ui.gSel.r === r && ui.gSel.c === c;
+    ui.gSel = { r, c, key: gKey() };
+    gPaint();
+    if (!was) haptic('selectionChanged');
+    return true;
+  }
+  function gPlace() {
+    if (!gSelValid()) return;
+    const { r, c } = ui.gSel; ui.gSel = null;
+    gPaint();
+    const sq = $app.querySelector(`.gomoku .board [data-r="${r}"][data-c="${c}"]`);
+    if (sq) instant({ r, c, act: 'gm' }, sq);
+    mv({ r, c }, 'medium');
+  }
+  // тап по вже вибраній клітинці — хід; по іншій — переносимо вибір
+  function gTap(r, c) {
+    if (!myTurn() || isOver()) return;
+    if (gSelValid() && ui.gSel.r === r && ui.gSel.c === c) return gPlace();
+    gSelect(r, c);
+  }
+  let gDrag = null, gPtrAt = 0;
   $app.addEventListener('pointerdown', e => {
     const board = e.target.closest('.gomoku .board');
-    if (!board || !myTurn() || isOver()) return;
-    gAim = { id: e.pointerId, board, x: e.clientX, y: e.clientY, active: false };
-    gAim.t = setTimeout(() => gAim && gStart(), 200);
+    if (!board || !e.isPrimary || !myTurn() || isOver()) return;
+    const rect = board.getBoundingClientRect(), cs = rect.width / 15;
+    const r = Math.max(0, Math.min(14, Math.floor((e.clientY - rect.top) / cs))), c = Math.max(0, Math.min(14, Math.floor((e.clientX - rect.left) / cs)));
+    const had = gSelValid() ? { r: ui.gSel.r, c: ui.gSel.c } : null;
+    gDrag = { id: e.pointerId, x: e.clientX, y: e.clientY, cs, r0: r, c0: c, moved: false, had };
+    // одразу показуємо, куди ляже — але хід лише по другому тапу
+    if (!(had && had.r === r && had.c === c)) gSelect(r, c) || (gDrag.r0 = null);
   });
-  function gStart() {
-    const a = gAim; a.active = true;
-    document.querySelectorAll('.loupe').forEach(x => x.remove());
-    a.rect = a.board.getBoundingClientRect();
-    const lp = document.createElement('div');
-    lp.className = 'loupe small';
-    const wrap = document.createElement('div');
-    wrap.className = 'gomoku';
-    const clone = a.board.cloneNode(true);
-    Object.assign(clone.style, { width: a.rect.width + 'px', height: a.rect.height + 'px', position: 'absolute', left: 0, top: 0, transformOrigin: '0 0' });
-    wrap.appendChild(clone);
-    lp.innerHTML = '<div class="lp-in"></div><i class="cross"></i>';
-    lp.querySelector('.lp-in').appendChild(wrap);
-    document.body.appendChild(lp);
-    lp.animate([{ transform: 'scale(.3)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'cubic-bezier(.34,1.56,.64,1)' });
-    a.lp = lp; a.clone = clone;
-    haptic('impactOccurred', 'light');
-    gMove(a.x, a.y);
-  }
-  function gMove(x, y) {
-    const a = gAim, { rect, lp, clone, board } = a, N = 15, Z = 1.75, S2 = 104; // у лупі видно ~3 клітинки навколо
-    const cs = rect.width / N;
-    const r = Math.max(0, Math.min(N - 1, Math.floor((y - rect.top) / cs))), c = Math.max(0, Math.min(N - 1, Math.floor((x - rect.left) / cs)));
-    // лупа — над пальцем; не влазить — збоку; ніколи не під пальцем (там рука)
-    const side = x < innerWidth / 2 ? 1 : -1, finger = { l: x - 28, t: y - 32, r: x + 28, b: innerHeight };
-    const ok = (l, t) => l >= 6 && t >= 6 && l + S2 <= innerWidth - 6 && t + S2 <= innerHeight - 6 && !(l < finger.r && l + S2 > finger.l && t < finger.b && t + S2 > finger.t);
-    const cands = [[x - S2 / 2, y - S2 - 48], [x - S2 / 2 + side * 50, y - S2 - 48], [x + side * 40 + (side < 0 ? -S2 : 0), y - S2 / 2 - 24], [x - side * 40 + (side > 0 ? -S2 : 0), y - S2 / 2 - 24]];
-    let pos = null;
-    for (const [l, t] of cands) { const l2 = Math.max(6, Math.min(innerWidth - S2 - 6, l)), t2 = Math.max(6, t); if (ok(l2, t2)) { pos = [l2, t2]; break; } }
-    pos ||= [Math.max(6, Math.min(innerWidth - S2 - 6, x - S2 / 2)), Math.max(6, y - S2 - 48)];
-    lp.style.left = pos[0] + 'px'; lp.style.top = pos[1] + 'px';
-    clone.style.transform = `translate(${S2 / 2 - (c + 0.5) * cs * Z}px, ${S2 / 2 - (r + 0.5) * cs * Z}px) scale(${Z})`;
-    if (a.r === r && a.c === c) return;
-    a.r = r; a.c = c;
-    const free = S.g.b[r][c] === null, mineCls = S.me === S.g.first ? 's0' : 's1';
-    for (const el of [board, clone]) {
-      el.querySelectorAll('.ghost').forEach(x2 => x2.remove());
-      el.querySelectorAll('.sq.aim').forEach(x2 => x2.classList.remove('aim'));
-      const sq = el.querySelector(`[data-r="${r}"][data-c="${c}"]`);
-      if (!sq) continue;
-      sq.classList.add('aim');
-      if (free) sq.insertAdjacentHTML('beforeend', `<span class="stone ghost ${mineCls}"></span>`);
-    }
-    lp.classList.toggle('no', !free);
-    haptic('selectionChanged');
-  }
   addEventListener('pointermove', e => {
-    if (!gAim || e.pointerId !== gAim.id) return;
-    if (!gAim.active && Math.hypot(e.clientX - gAim.x, e.clientY - gAim.y) > 8) { clearTimeout(gAim.t); gStart(); }
-    if (gAim.active) gMove(e.clientX, e.clientY);
+    const d = gDrag;
+    if (!d || e.pointerId !== d.id) return;
+    const dx = e.clientX - d.x, dy = e.clientY - d.y;
+    if (!d.moved && Math.hypot(dx, dy) < 8) return;
+    d.moved = true;
+    const base = d.r0 === null ? (d.had || { r: 7, c: 7 }) : { r: d.r0, c: d.c0 };
+    const G = 0.6; // повільніше за палець — точніше
+    const r = Math.max(0, Math.min(14, base.r + Math.round(dy * G / d.cs))), c = Math.max(0, Math.min(14, base.c + Math.round(dx * G / d.cs)));
+    if (S.g.b[r][c] === null && (!ui.gSel || ui.gSel.r !== r || ui.gSel.c !== c)) gSelect(r, c);
   }, { passive: true });
-  function gEnd(e, cancel) {
-    if (!gAim || (e && e.pointerId !== gAim.id)) return;
-    const a = gAim; gAim = null;
-    clearTimeout(a.t);
-    if (!a.active) return;
-    suppressClick = Date.now();
-    a.board.querySelectorAll('.ghost').forEach(x => x.remove());
-    a.board.querySelectorAll('.sq.aim').forEach(x => x.classList.remove('aim'));
-    a.lp.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: 'scale(.6)' }], { duration: 150 }).onfinish = () => a.lp.remove();
-    if (cancel || a.r === undefined || !myTurn()) return;
-    if (S.g.b[a.r][a.c] !== null) { haptic('notificationOccurred', 'error'); return; }
-    const sq = a.board.querySelector(`[data-r="${a.r}"][data-c="${a.c}"]`);
-    if (sq) instant({ r: a.r, c: a.c, act: 'gm' }, sq);
-    mv({ r: a.r, c: a.c });
-  }
-  addEventListener('pointerup', e => gEnd(e, false));
-  addEventListener('pointercancel', e => gEnd(e, true));
+  addEventListener('pointerup', e => {
+    const d = gDrag;
+    if (!d || e.pointerId !== d.id) return;
+    gDrag = null; gPtrAt = Date.now(); suppressClick = Date.now();
+    if (d.moved || !myTurn()) return;
+    // другий тап по тій самій клітинці — ставимо
+    if (d.had && d.r0 === d.had.r && d.c0 === d.had.c) gPlace();
+  });
+  addEventListener('pointercancel', () => { gDrag = null; });
 
   // ---------- Крапки ----------
   function renderDots() {
@@ -2146,7 +2149,7 @@
   const mv = (a, h = 'light') => { send({ t: 'move', a }); haptic('impactOccurred', h); };
   // Швидкий тап: ігрові дії спрацьовують на відпусканні пальця, не чекаючи «click»
   // (на iPhone click приходить із затримкою, через що анімація стартувала пізно)
-  const FAST = new Set(['ttt', 'chess', 'chk', 'c4', 'rv', 'gm', 'dot', 'rps', 'fire', 'dk-card', 'dk-target', 'dk', 'bs']);
+  const FAST = new Set(['ttt', 'chess', 'chk', 'c4', 'rv', 'dot', 'rps', 'fire', 'dk-card', 'dk-target', 'dk', 'bs']);
   let tapDown = null, fastTapAt = 0;
   $app.addEventListener('pointerdown', e => {
     const el = e.target.closest('[data-act]');
@@ -2185,7 +2188,8 @@
       case 'chk': clickCheckers(d.k); break;
       case 'c4': if (myTurn() && S.g.b[0][+d.col] === null) { instant(d, el); mv({ col: +d.col }); } break;
       case 'rv': if (myTurn()) { if (S.g.moves.some(([r, c]) => r === +d.r && c === +d.c)) { instant(d, el); mv({ r: +d.r, c: +d.c }); } else if (S.g.b[+d.r][+d.c] === null) toast('Сюди не можна — тицяй на точки-підказки'); } break;
-      case 'gm': if (myTurn() && S.g.b[+d.r][+d.c] === null) { instant(d, el); mv({ r: +d.r, c: +d.c }); } break;
+      case 'gm': if (Date.now() - gPtrAt > 700) gTap(+d.r, +d.c); break; // пальцем — обробляє pointer-логіка вище; тут клавіатура
+      case 'gm-go': gPlace(); break;
       case 'dot': if (myTurn()) { instant(d, el); mv({ k: d.k, r: +d.r, c: +d.c }); } break;
       case 'rps': if (!S.g.mine && !isOver()) { instant(d, el); mv({ pick: d.p }, 'medium'); } break;
       case 'fire': if (myTurn() && Date.now() - suppressClick > 400) fire(+d.r, +d.c); break;
