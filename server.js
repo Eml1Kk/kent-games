@@ -55,10 +55,18 @@ function inviteLink(id) {
 
 // Кімната = стіл на вечір. На столі може й не бути гри (game === null): тоді гравці
 // обирають, у що грати далі. Рахунок і історія партій накопичуються за весь вечір.
-function createRoom(game) {
+// Варіанти правил: лише відомі ключі й значення, решта — за замовчуванням
+function cleanOpts(game, o) {
+  o = o && typeof o === 'object' ? o : {};
+  if (game === 'durak') return { deck: +o.deck === 52 ? 52 : 36, transfer: !!o.transfer };
+  if (game === 'battleship') return { mode: o.mode === 'arsenal' ? 'arsenal' : 'classic' };
+  return {};
+}
+function createRoom(game, opts) {
   let id; do id = newId(); while (rooms.has(id));
+  const gopts = game ? cleanOpts(game, opts) : {};
   const room = {
-    id, game: game || null, seats: [null, null], state: game ? GAMES[game].create(0) : null, starter: 0,
+    id, game: game || null, gopts, seats: [null, null], state: game ? GAMES[game].create(0, gopts) : null, starter: 0,
     scores: [0, 0], rematch: [false, false], drawOffer: null, end: null, scored: false, touched: Date.now(),
     series: { target: 0, mix: false, champion: null }, // target 0 — вільна гра; 3/5/7 — до стількох перемог
     proposal: null, history: [], spin: null,
@@ -66,16 +74,17 @@ function createRoom(game) {
   rooms.set(id, room);
   return room;
 }
-function startGame(room, game, spun) {
+function startGame(room, game, spun, opts) {
   room.game = game;
+  room.gopts = cleanOpts(game, opts);
   room.starter = room.history.length % 2; // першим ходить по черзі
-  room.state = GAMES[game].create(room.starter);
+  room.state = GAMES[game].create(room.starter, room.gopts);
   room.rematch = [false, false]; room.end = null; room.scored = false; room.drawOffer = null;
   room.proposal = null;
   room.spin = spun ? { game, t: Date.now() } : null;
 }
 function toTable(room) {
-  room.game = null; room.state = null; room.proposal = null;
+  room.game = null; room.state = null; room.proposal = null; room.gopts = {};
   room.rematch = [false, false]; room.end = null; room.scored = false; room.drawOffer = null; room.spin = null;
 }
 // Маскот гравця: колір, обличчя, шапка — лише числа в межах
@@ -120,7 +129,7 @@ function broadcast(room) {
     ws.send(JSON.stringify({
       t: 'state',
       room: {
-        id: room.id, game: room.game, me, invite: inviteLink(room.id),
+        id: room.id, game: room.game, opts: room.gopts || {}, me, invite: inviteLink(room.id),
         players: room.seats.map((s, i) => s ? { name: s.name, photo: s.photo, online: online(room, i), bot: !!s.bot, mascot: s.mascot || null } : null),
         scores: room.scores, rematch: room.rematch, drawOffer: room.drawOffer, end: room.end, level: room.level || null,
         series: room.series, proposal: room.proposal, history: room.history.slice(-24), spin: room.spin,
@@ -138,7 +147,7 @@ function doRematch(room, seat) {
   room.rematch[seat] = true;
   if (room.rematch[0] && room.rematch[1]) {
     room.starter = 1 - room.starter;
-    room.state = GAMES[room.game].create(room.starter);
+    room.state = GAMES[room.game].create(room.starter, room.gopts || {});
     room.rematch = [false, false];
     room.end = null; room.scored = false; room.drawOffer = null;
   }
@@ -149,7 +158,7 @@ function scheduleBot(room) {
   let act = null;
   const G = room.game && GAMES[room.game];
   // за столом бот погоджується на будь-яку гру, яку запропонували
-  if (!G) { if (room.proposal && room.proposal.by !== bs) act = () => startGame(room, room.proposal.game); }
+  if (!G) { if (room.proposal && room.proposal.by !== bs) act = () => startGame(room, room.proposal.game, false, room.proposal.opts); }
   else if (isOver(room)) { if (room.rematch[1 - bs] && !room.rematch[bs]) act = () => doRematch(room, bs); }
   else if (room.drawOffer === 1 - bs) act = () => { room.drawOffer = null; }; // бот від нічиєї відмовляється
   else if (AI.needsAct(room.game, room.state, bs, G)) act = () => {
@@ -189,7 +198,7 @@ function handle(ws, msg) {
 
   if (msg.t === 'create') {
     if (msg.game && !GAMES[msg.game]) return err(ws, 'Такої гри нема');
-    const room = createRoom(msg.game || null); // без гри — просто стіл, гру оберете разом
+    const room = createRoom(msg.game || null, msg.opts); // без гри — просто стіл, гру оберете разом
     room.seats[0] = { pid: ws.pid, name: ws.name, photo: ws.photo, mascot: ws.mascot };
     if (msg.vsBot) { room.seats[1] = { pid: 'bot', name: 'Бот', photo: null, bot: true, mascot: { c: 5, f: 4, h: 6 } }; room.level = ['easy', 'normal', 'hard'].includes(msg.level) ? msg.level : 'normal'; }
     ws.roomId = room.id;
@@ -223,13 +232,14 @@ function handle(ws, msg) {
       if (room.series.champion !== null) return err(ws, 'Серію завершено — почніть нову');
       if (!room.seats[1 - seat]) return err(ws, 'Чекаємо кента — поклич його за стіл');
       const other = room.seats[1 - seat];
-      if (other.bot || (room.proposal && room.proposal.by !== seat && room.proposal.game === msg.game)) startGame(room, msg.game);
-      else room.proposal = { game: msg.game, by: seat };
+      if (room.proposal && room.proposal.by !== seat && room.proposal.game === msg.game) startGame(room, msg.game, false, room.proposal.opts);
+      else if (other.bot) startGame(room, msg.game, false, msg.opts);
+      else room.proposal = { game: msg.game, by: seat, opts: cleanOpts(msg.game, msg.opts) };
       return broadcast(room);
     }
     case 'accept': {
       if (!atTable || !room.proposal || room.proposal.by === seat) return;
-      startGame(room, room.proposal.game);
+      startGame(room, room.proposal.game, false, room.proposal.opts);
       return broadcast(room);
     }
     case 'decline': {
@@ -241,7 +251,8 @@ function handle(ws, msg) {
       if (!room.seats[1 - seat]) return err(ws, 'Чекаємо кента — поклич його за стіл');
       const last = room.history.length ? room.history[room.history.length - 1].g : room.game;
       const pool = Object.keys(GAMES).filter(g => g !== last);
-      startGame(room, pool[Math.floor(Math.random() * pool.length)], true);
+      const g = pool[Math.floor(Math.random() * pool.length)];
+      startGame(room, g, true, msg.opts && msg.opts[g]); // кожен має свої улюблені правила — беремо того, хто крутив
       return broadcast(room);
     }
     case 'table': {
@@ -345,7 +356,7 @@ setInterval(() => {
 store.loadAll().then(list => {
   for (const r of list) {
     if (!r || !r.id || rooms.has(r.id)) continue;
-    r.series ||= { target: 0, mix: false, champion: null }; r.history ||= []; r.proposal ||= null; r.spin = null;
+    r.series ||= { target: 0, mix: false, champion: null }; r.history ||= []; r.proposal ||= null; r.spin = null; r.gopts ||= {};
     if (r.game && !GAMES[r.game]) toTable(r);
     rooms.set(r.id, r);
   }

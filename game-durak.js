@@ -1,6 +1,7 @@
-// Підкидний дурак на двох, колода 36 карт.
+// Дурак на двох: підкидний або переводний, колода 36 (6–туз) або 52 (2–туз).
 const SUITS = ['S', 'C', 'H', 'D'];
-const RANKS = [6, 7, 8, 9, 10, 11, 12, 13, 14];
+const RANKS36 = [6, 7, 8, 9, 10, 11, 12, 13, 14];
+const RANKS52 = [2, 3, 4, 5, ...RANKS36];
 
 const rank = c => parseInt(c, 10);
 const suit = c => c.slice(-1);
@@ -10,14 +11,15 @@ function shuffle(a) {
   return a;
 }
 
-function create() {
-  const deck = shuffle(SUITS.flatMap(s => RANKS.map(r => r + s)));
+function create(firstSeat = 0, opts = {}) {
+  const ranks = opts.deck === 52 ? RANKS52 : RANKS36;
+  const deck = shuffle(SUITS.flatMap(s => ranks.map(r => r + s)));
   const hands = [deck.splice(-6), deck.splice(-6)];
   const trumpCard = deck[0]; // лежить під колодою, береться останньою
   const trump = suit(trumpCard);
   const low = h => Math.min(...h.filter(c => suit(c) === trump).map(rank), 99);
   const attacker = low(hands[1]) < low(hands[0]) ? 1 : 0;
-  const s = { deck, trump, trumpCard, hands, table: [], attacker, phase: 'attack', limit: 0, discard: 0, winner: null, log: null };
+  const s = { deck, trump, trumpCard, hands, table: [], attacker, phase: 'attack', limit: 0, discard: 0, winner: null, log: null, transfer: !!opts.transfer, size: ranks.length * 4 };
   s.limit = Math.min(6, hands[1 - attacker].length);
   sortAll(s);
   return s;
@@ -101,6 +103,22 @@ function move(s, seat, a) {
       autoResolve(s);
       return null;
     }
+    case 'transfer': { // переводний: поклав карту того ж номіналу — тепер відбивається суперник
+      if (!s.transfer) return 'У цій грі переводити не можна';
+      if (seat !== def) return 'Переводить той, хто відбивається';
+      if (s.phase !== 'attack' || !s.table.length) return 'Нема що переводити';
+      if (s.table.some(p => p.d)) return 'Після того як відбився — переводити вже не можна';
+      if (!hand.includes(a.card)) return 'Такої карти нема';
+      if (s.table.some(p => rank(p.a) !== rank(a.card))) return 'Переводити можна лише картою того ж номіналу';
+      if (s.table.length + 1 > s.hands[att].length) return 'У суперника не вистачить карт, щоб відбитись';
+      if (s.table.length + 1 > 6) return 'Більше шести карт на столі не буває';
+      hand.splice(hand.indexOf(a.card), 1);
+      s.table.push({ a: a.card, d: null });
+      s.attacker = def;
+      s.limit = Math.min(6, s.hands[att].length);
+      s.log = 'transfer';
+      return null;
+    }
     case 'take': {
       if (seat !== def) return 'Брати може лише той, хто відбивається';
       if (!s.table.some(p => !p.d)) return 'Все вже побито';
@@ -129,7 +147,7 @@ function view(s, seat) {
     hand: s.hands[seat] || [], opp: s.hands[1 - seat]?.length ?? 0,
     deck: s.deck.length, trump: s.trump, trumpCard: s.deck.length ? s.trumpCard : null,
     table: s.table, attacker: att, phase: s.phase, limit: s.limit,
-    discard: s.discard, winner: s.winner, turn, log: s.log,
+    discard: s.discard, winner: s.winner, turn, log: s.log, transfer: !!s.transfer, size: s.size || 36,
   };
 }
 

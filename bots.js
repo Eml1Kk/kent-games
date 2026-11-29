@@ -303,6 +303,14 @@ function durak(s, seat) {
     }
     return { type: 'done' };
   }
+  // переводний: якщо ще нічого не побито і є карта того ж номіналу — переводимо (козир бережемо)
+  if (s.transfer && s.phase === 'attack' && s.table.length && !s.table.some(p => p.d) && s.table.length + 1 <= Math.min(6, s.hands[1 - seat].length)) {
+    const r0 = rank(s.table[0].a);
+    if (s.table.every(p => rank(p.a) === r0)) {
+      const t = hand.find(c => rank(c) === r0 && (suit(c) !== s.trump || s.deck.length === 0));
+      if (t) return { type: 'transfer', card: t };
+    }
+  }
   // захист: перша неприкрита карта, найдешевшою, що б'є
   const i = s.table.findIndex(p => !p.d);
   const a = s.table[i].a;

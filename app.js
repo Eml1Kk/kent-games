@@ -899,6 +899,63 @@
     haptic('impactOccurred', 'light');
   }
 
+  // ---------- Варіанти правил ----------
+  // Улюблені правила кожної гри пам'ятаємо на телефоні; перед стартом — коротке вікно вибору.
+  const VARIANTS = {
+    durak: [
+      { k: 'transfer', label: 'Правила', opts: [[false, 'Підкидний', 'Підкидаєш карти тих самих номіналів, що на столі.'], [true, 'Переводний', 'Поки нічого не побито, можна перевести хід картою того ж номіналу — і відбивається вже суперник.']] },
+      { k: 'deck', label: 'Колода', opts: [[36, '36 карт', 'Від шістки до туза — класика.'], [52, '52 карти', 'Від двійки до туза: партія довша, козирів більше.']] },
+    ],
+  };
+  let myOpts = store.get('kent.opts');
+  try { myOpts = typeof myOpts === 'string' ? JSON.parse(myOpts) : myOpts; } catch { myOpts = null; }
+  if (!myOpts || typeof myOpts !== 'object') myOpts = {};
+  const optsFor = g => VARIANTS[g] ? Object.fromEntries(VARIANTS[g].map(r => [r.k, myOpts[g] && r.opts.some(o => o[0] === myOpts[g][r.k]) ? myOpts[g][r.k] : r.opts[0][0]])) : undefined;
+  const allOpts = () => Object.fromEntries(Object.keys(VARIANTS).map(g => [g, optsFor(g)]));
+  // коротка назва варіанта: лише те, що відрізняється від класики
+  function variantLabel(g, o) {
+    if (!VARIANTS[g] || !o) return '';
+    return VARIANTS[g].map(r => { const i = r.opts.findIndex(x => x[0] === o[r.k]); return i > 0 ? r.opts[i][1] : ''; }).filter(Boolean).join(', ');
+  }
+  function openVariants(game, go) {
+    document.getElementById('sheet')?.remove();
+    const el = document.createElement('div');
+    el.id = 'sheet';
+    const paint = () => {
+      const o = optsFor(game);
+      el.querySelector('.vrows').innerHTML = VARIANTS[game].map(r => {
+        const idx = r.opts.findIndex(x => x[0] === o[r.k]);
+        return `<h3>${r.label}</h3><div class="seg" role="radiogroup" aria-label="${r.label}" style="--n:${r.opts.length};--idx:${idx}"><span class="pill"></span>${r.opts.map((x, i) => `<button role="radio" aria-checked="${i === idx}" class="${i === idx ? 'on' : ''}" data-vk="${r.k}" data-vi="${i}">${x[1]}</button>`).join('')}</div><p class="vdesc">${r.opts[idx][2]}</p>`;
+      }).join('');
+    };
+    el.innerHTML = `<div class="sh-bg"></div>
+      <section class="sh var-sh" role="dialog" aria-modal="true" aria-label="Правила: ${esc(GAMES[game].name)}">
+        <div class="sh-grab"></div>
+        <header><h2>${esc(GAMES[game].name)}</h2></header>
+        <div class="vrows"></div>
+        <button class="btn go" data-sh="go" style="--c:var(--sun)">Грати</button>
+      </section>`;
+    document.body.appendChild(el);
+    paint();
+    el.addEventListener('click', e => {
+      const b = e.target.closest('[data-vk]');
+      if (b) {
+        const row = VARIANTS[game].find(r => r.k === b.dataset.vk);
+        myOpts = { ...myOpts, [game]: { ...optsFor(game), [row.k]: row.opts[+b.dataset.vi][0] } };
+        store.set('kent.opts', JSON.stringify(myOpts));
+        paint();
+        haptic('selectionChanged');
+        return;
+      }
+      if (e.target.closest('[data-sh="go"]')) { closeHelp(); go(optsFor(game)); return; }
+      if (e.target.classList.contains('sh-bg')) closeHelp();
+    });
+    el.querySelector('.sh-bg').animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+    el.querySelector('.sh').animate([{ transform: 'translateY(100%)' }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.2,.9,.25,1.05)' });
+    if (tg) tg.BackButton.show();
+    haptic('impactOccurred', 'light');
+  }
+
   // ---------- Стіл на вечір ----------
   // Одне посилання — і граєте скільки завгодно: обираєте гру, рахунок вечора спільний.
   function renderTable() {
@@ -928,10 +985,11 @@
         <div class="code" aria-label="Код столу ${esc(r.id)}">${[...r.id].map(ch => `<span>${esc(ch)}</span>`).join('')}</div>
         <div class="row"><button class="btn go" data-act="share">Покликати кента</button><button class="btn ghost" data-act="copy">Скопіювати посилання</button></div></div>`;
     } else if (r.proposal) {
-      const g = GAMES[r.proposal.game];
+      const g = GAMES[r.proposal.game], vl = variantLabel(r.proposal.game, r.proposal.opts);
+      const gname = esc(g.name) + (vl ? ` <span class="vl">(${esc(vl.toLowerCase())})</span>` : '');
       center = r.proposal.by === me
-        ? `<div class="bubble mine"><p>Ти пропонуєш <b>${esc(g.name)}</b>. Чекаємо, що скаже ${n}.</p><button class="btn ghost" data-act="decline">Скасувати</button></div>`
-        : `<div class="bubble theirs" style="--c:${g.color}"><p>${n} хоче зіграти в <b>${esc(g.name)}</b></p><div class="row"><button class="btn go" data-act="accept">Граємо</button><button class="btn ghost" data-act="decline">Іншу гру</button></div></div>`;
+        ? `<div class="bubble mine"><p>Ти пропонуєш <b>${gname}</b>. Чекаємо, що скаже ${n}.</p><button class="btn ghost" data-act="decline">Скасувати</button></div>`
+        : `<div class="bubble theirs" style="--c:${g.color}"><p>${n} хоче зіграти в <b>${gname}</b></p><div class="row"><button class="btn go" data-act="accept">Граємо</button><button class="btn ghost" data-act="decline">Іншу гру</button></div></div>`;
     } else center = '';
     const canPick = !!op && champ === null;
     const T = [[0, 'Вільна'], [3, 'До 3'], [5, 'До 5'], [7, 'До 7']];
@@ -1735,6 +1793,13 @@
     const f = cardFace(rank(c), suit(c));
     return `<button class="card ${f.cls} ${suit(c) === S.g.trump ? 'trumpy' : ''} ${extra}" ${attrs} aria-label="${f.label}">${f.html}</button>`;
   }
+  // переводний: ще нічого не побито, усі карти на столі одного номіналу, у суперника вистачить карт
+  function canTransfer(c) {
+    const g = S.g;
+    if (!g.transfer || isOver() || !opp() || g.attacker === S.me || g.phase !== 'attack' || !g.table.length) return false;
+    if (g.table.some(p => p.d || rank(p.a) !== rank(c))) return false;
+    return g.table.length + 1 <= Math.min(6, g.opp);
+  }
   function durakPlayable(c) {
     const g = S.g;
     if (isOver() || !opp()) return false;
@@ -1749,7 +1814,7 @@
       return true;
     }
     if (g.phase !== 'attack') return false;
-    return g.table.some(p => !p.d && beats(c, p.a));
+    return canTransfer(c) || g.table.some(p => !p.d && beats(c, p.a));
   }
   function durakStatus() {
     const g = S.g, n = esc(oppName());
@@ -1758,12 +1823,13 @@
     if (att) {
       if (!g.table.length) return { title: 'Твій хід', hint: pre + 'Ходи будь-якою картою.', mine: true };
       if (g.phase === 'taking') return { title: `${n} бере`, hint: 'Підкинь ще або тисни «Пас».', mine: true };
-      if (open) return { title: `${n} відбивається`, hint: 'Можеш підкинути карту того ж номіналу.' };
+      if (open) return { title: g.log === 'transfer' ? `Ти перевів на ${n}` : `${n} відбивається`, hint: 'Можеш підкинути карту того ж номіналу.' };
       return { title: `${n} відбився`, hint: 'Підкинь або тисни «Бито».', mine: true };
     }
     if (!g.table.length) return { title: `Ходить ${n}`, hint: pre };
+    if (g.log === 'transfer' && open && g.phase === 'attack') return { title: `${n} перевів на тебе!`, hint: g.hand.some(canTransfer) ? 'Бий, переводь назад або «Беру».' : 'Відбивайся або тисни «Беру».', mine: true };
     if (g.phase === 'taking') return { title: 'Ти береш', hint: `${n} може ще підкинути.` };
-    if (open) return { title: 'Відбивайся!', hint: 'Або тисни «Беру».', mine: true };
+    if (open) return { title: 'Відбивайся!', hint: g.hand.some(canTransfer) ? 'Бий, переводь або «Беру».' : 'Або тисни «Беру».', mine: true };
     return { title: 'Відбився', hint: `Чекаємо, що вирішить ${n}.` };
   }
   function durakButtons() {
@@ -1771,7 +1837,7 @@
     if (!opp() || isOver()) return '';
     if (att && g.phase === 'taking') return '<button class="btn go" data-act="dk" data-type="done">Пас</button>';
     if (att && g.table.length && !g.table.some(p => !p.d)) return '<button class="btn go" data-act="dk" data-type="done">Бито</button>';
-    if (!att && g.phase === 'attack' && g.table.some(p => !p.d)) return '<button class="btn go" data-act="dk" data-type="take">Беру</button>';
+    if (!att && g.phase === 'attack' && g.table.some(p => !p.d)) return (ui.sel && canTransfer(ui.sel) ? '<button class="btn go" data-act="dk-tr" style="--c:var(--mint)">Перевести</button>' : '') + '<button class="btn go" data-act="dk" data-type="take">Беру</button>';
     return '';
   }
   function renderDurak() {
@@ -1793,7 +1859,9 @@
       const ok = durakPlayable(c);
       return cardHtml(c, `${ok ? 'playable' : canAct ? 'dim' : ''} ${ui.sel === c ? 'sel' : ''}`, `data-fid="${c}" data-act="dk-card" data-c="${c}"`);
     }).join('');
+    const vl = variantLabel('durak', { transfer: !!g.transfer, deck: g.size || 36 });
     return `<div class="felt">
+      ${vl ? `<span class="dk-var">${esc(vl)}</span>` : ''}
       ${pile}
       <div class="opp-hand" aria-label="Карт у суперника: ${g.opp}">${backs}</div>
       <div class="table-zone"><div class="deck">${deck}</div><div class="pairs">${pairs}</div></div>
@@ -1820,6 +1888,8 @@
     };
     if (g.attacker === S.me) { toss(); send({ t: 'move', a: { type: 'attack', card: c } }); haptic('impactOccurred', 'light'); ui.sel = null; return; }
     const targets = g.table.map((p, i) => (!p.d && beats(c, p.a) ? i : -1)).filter(i => i >= 0);
+    if (canTransfer(c) && !targets.length) { toss(); send({ t: 'move', a: { type: 'transfer', card: c } }); haptic('impactOccurred', 'medium'); ui.sel = null; return; }
+    if (canTransfer(c)) { ui.sel = ui.sel === c ? null : c; if (ui.sel) toast('Тицяй карту на столі, щоб побити, або «Перевести»'); render(); return; }
     if (targets.length === 1 && g.table.filter(p => !p.d).length === 1) { toss(targets[0]); send({ t: 'move', a: { type: 'defend', card: c, target: targets[0] } }); haptic('impactOccurred', 'light'); ui.sel = null; return; }
     ui.sel = ui.sel === c ? null : c;
     if (ui.sel) toast('Тицяй карту на столі, яку б’єш, або просто перетягни');
@@ -1832,7 +1902,7 @@
     const g = S.g;
     if (g.attacker === S.me) return durakPlayable(c) ? { attack: true, pairs: [] } : { attack: false, pairs: [] };
     if (g.phase !== 'attack') return { attack: false, pairs: [] };
-    return { attack: false, pairs: g.table.map((p, i) => (!p.d && beats(c, p.a) ? i : -1)).filter(i => i >= 0) };
+    return { attack: canTransfer(c), pairs: g.table.map((p, i) => (!p.d && beats(c, p.a) ? i : -1)).filter(i => i >= 0) };
   }
   $app.addEventListener('pointerdown', e => {
     const card = e.target.closest('.my-hand .card');
@@ -1871,7 +1941,7 @@
     f.idx = i;
     f.el.querySelectorAll('.card').forEach((c, j) => c.classList.toggle('hot', j === i));
     const c = S.g.hand[i], ok = durakPlayable(c);
-    f.el.querySelector('.fan-tip').textContent = ok ? (S.g.attacker === S.me ? 'Відпусти — походити' : 'Відпусти — побити') : 'Цією зараз не можна';
+    f.el.querySelector('.fan-tip').textContent = ok ? (S.g.attacker === S.me ? 'Відпусти — походити' : canTransfer(c) && !S.g.table.some(p => !p.d && beats(c, p.a)) ? 'Відпусти — перевести' : 'Відпусти — побити') : 'Цією зараз не можна';
     f.el.querySelector('.fan-tip').classList.toggle('no', !ok);
     haptic('selectionChanged');
   }
@@ -1948,7 +2018,7 @@
     if (hit.type) {
       ui.dropFrom = { [d.c]: { x: gr.left + gr.width / 2, y: gr.top + gr.height / 2, w: d.ghost.offsetWidth * 1.1 } }; ui.sel = null;
       ui.dropGhost = d.ghost; // привид лишається на місці, поки не прийде відповідь сервера
-      mv(hit.type === 'attack' ? { type: 'attack', card: d.c } : { type: 'defend', card: d.c, target: hit.target }, 'medium');
+      mv(hit.type === 'attack' ? { type: S.g.attacker === S.me ? 'attack' : 'transfer', card: d.c } : { type: 'defend', card: d.c, target: hit.target }, 'medium');
       return;
     }
     if (hit.el && hit.el.classList.contains('pair')) toast('Ця карта її не б’є');
@@ -1976,6 +2046,7 @@
         'Відбився — «Бито», карти йдуть у відбій, і хід переходить до нього. Не можеш побити — «Беру»: забираєш усе зі столу.',
         'Після кожного ходу добираєте з колоди до 6 карт. Коли колода скінчилась, хто перший позбувся карт — виграв. Хто лишився з картами — дурак.',
         'Перетягни карту пальцем на стіл, щоб походити, або на конкретну карту, щоб її побити.',
+        'Варіанти перед грою: колода 52 (від двійки) і переводний — поки нічого не побито, клади карту того ж номіналу, і тепер відбивається суперник. Перевести можна, лише якщо в нього вистачить карт.',
       ] },
     battleship: {
       fig: `<div class="fig-bs">
@@ -2164,14 +2235,24 @@
   function act(el) {
     const d = el.dataset;
     switch (d.act) {
-      case 'create': if ($app.classList.contains('leaving')) break; leaveHome(el); send({ t: 'create', game: d.game, vsBot: ui.mode === 'bot', level: ui.level }); haptic('impactOccurred', 'medium'); break;
+      case 'create': {
+        if ($app.classList.contains('leaving')) break;
+        const start = opts => { leaveHome(el); send({ t: 'create', game: d.game, opts, vsBot: ui.mode === 'bot', level: ui.level }); haptic('impactOccurred', 'medium'); };
+        if (VARIANTS[d.game]) openVariants(d.game, start); else start();
+        break;
+      }
       case 'mode': setMode(d.m); $app.querySelector('.table-cta') && renderHome(); break;
       case 'mascot': openMascot(); break;
       case 'new-table': if ($app.classList.contains('leaving')) break; leaveHome(el); send({ t: 'create', vsBot: ui.mode === 'bot', level: ui.level }); haptic('impactOccurred', 'medium'); break;
-      case 'pick': send({ t: 'pick', game: d.game }); haptic('impactOccurred', 'light'); el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 220 }); break;
+      case 'pick': {
+        const p = S.room && S.room.proposal;
+        // кент уже запропонував цю гру — погоджуємось на його правила без зайвих питань
+        if (VARIANTS[d.game] && !(p && p.game === d.game && p.by !== S.room.me)) { openVariants(d.game, opts => { send({ t: 'pick', game: d.game, opts }); haptic('impactOccurred', 'light'); }); break; }
+        send({ t: 'pick', game: d.game }); haptic('impactOccurred', 'light'); el.animate([{ transform: 'scale(1)' }, { transform: 'scale(.94)' }, { transform: 'scale(1)' }], { duration: 220 }); break;
+      }
       case 'accept': send({ t: 'accept' }); haptic('impactOccurred', 'medium'); break;
       case 'decline': send({ t: 'decline' }); break;
-      case 'spin': send({ t: 'spin' }); haptic('impactOccurred', 'medium'); break;
+      case 'spin': send({ t: 'spin', opts: allOpts() }); haptic('impactOccurred', 'medium'); break;
       case 'table': send({ t: 'table' }); break;
       case 'target': send({ t: 'series', target: +d.v }); setSeg($app.querySelector('.seg.target'), 'v', d.v); haptic('selectionChanged'); break;
       case 'mix': send({ t: 'series', mix: !(S.room.series && S.room.series.mix) }); haptic('selectionChanged'); break;
@@ -2197,6 +2278,7 @@
       case 'dk-card': if (Date.now() - suppressClick > 400) clickDurakCard(d.c); break;
       case 'dk-target': if (ui.sel) { const el2 = $app.querySelector(`.my-hand [data-c="${ui.sel}"]`); if (el2) { const a = center(el2), b = center(el); el2.style.zIndex = 8; el2.animate([{ transform: 'translateY(-22px)' }, { transform: `translate(${(b.x - a.x) * 0.85}px, ${(b.y - a.y) * 0.85}px) rotate(10deg)` }], { duration: 260, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }); } mv({ type: 'defend', card: ui.sel, target: +d.i }); ui.sel = null; } break;
       case 'dk': mv({ type: d.type }, 'medium'); break;
+      case 'dk-tr': if (ui.sel && canTransfer(ui.sel)) { const c = ui.sel; ui.sel = null; const el2 = $app.querySelector(`.my-hand [data-c="${c}"]`), to = $app.querySelector('.pairs'); if (el2 && to) { const a = center(el2), b = center(to); el2.style.zIndex = 8; el2.animate([{ transform: 'translateY(-22px)' }, { transform: `translate(${(b.x - a.x) * 0.85}px, ${(b.y - a.y) * 0.85}px) rotate(-4deg)` }], { duration: 260, easing: 'cubic-bezier(.3,.7,.3,1)', fill: 'forwards' }); } mv({ type: 'transfer', card: c }, 'medium'); } break;
       case 'resign':
         if (ui.resignArm > Date.now()) { send({ t: 'resign' }); ui.resignArm = 0; }
         else { ui.resignArm = Date.now() + 3000; render(); setTimeout(() => { if (ui.resignArm && ui.resignArm <= Date.now()) { ui.resignArm = 0; S.screen === 'room' && render(); } }, 3100); }
