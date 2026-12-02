@@ -75,6 +75,10 @@
       art: A(`<g transform="rotate(-12 34 44)"><rect x="14" y="16" width="36" height="50" rx="6" fill="${CR}"/><text x="20" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">Т</text></g><g transform="rotate(10 52 44)"><rect x="34" y="14" width="36" height="50" rx="6" fill="${CR}"/><text x="40" y="32" font-family="Unbounded" font-weight="800" font-size="13" fill="#FF5B4F" stroke="none">10</text><path d="M52 50c-5-4-8-7-5-10 2-2 4-1 5 1 1-2 3-3 5-1 3 3 0 6-5 10z" fill="#FF5B4F"/></g>`) },
     bulls: { name: 'Бики і корови', short: 'Бики', desc: 'Вгадай чотири цифри кента', color: 'var(--sun)',
       art: A(`<rect x="10" y="22" width="14" height="20" rx="4" fill="${CR}"/><rect x="27" y="22" width="14" height="20" rx="4" fill="${CR}"/><rect x="44" y="22" width="14" height="20" rx="4" fill="#FFC83D"/><rect x="61" y="22" width="14" height="20" rx="4" fill="${CR}"/><text x="13" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">4</text><text x="30" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">7</text><text x="47" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">1</text><text x="64" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">9</text><circle cx="28" cy="58" r="9" fill="#FFC83D"/><text x="24" y="62" font-family="Unbounded" font-weight="800" font-size="10" fill="${K}" stroke="none">2</text><circle cx="52" cy="58" r="9" fill="#B69CFF"/><text x="48" y="62" font-family="Unbounded" font-weight="800" font-size="10" fill="${K}" stroke="none">1</text>`) },
+    reaction: { name: 'Реакція', desc: 'Хто швидше тисне на зелене', color: 'var(--tomato)',
+      art: A(`<circle cx="40" cy="42" r="26" fill="#34D9A6"/><circle cx="40" cy="42" r="15" fill="${CR}"/><path d="M40 30v12l8 5" stroke-width="4"/><path d="M14 16l8 8M66 16l-8 8M40 6v8" stroke-width="4"/>`) },
+    tug: { name: 'Канат', desc: 'Тапай швидше — тягни на себе', color: 'var(--lilac)',
+      art: A(`<path d="M6 44c10-4 18 4 28 0s18-4 28 0 12 2 12 2" stroke-width="5"/><path d="M6 44c10-4 18 4 28 0s18-4 28 0 12 2 12 2" stroke="#FFC83D" stroke-width="2" stroke-dasharray="4 5"/><circle cx="40" cy="43" r="7" fill="#FF5B4F"/><path d="M40 20v46" stroke-width="2" stroke-dasharray="3 4" opacity=".6"/>`) },
     airhockey: { name: 'Аерохокей', desc: 'Наживо, до 7 голів', color: 'var(--sky)', wide: true,
       art: A(`<rect x="14" y="10" width="112" height="90" rx="16" fill="#E9F4FF"/><path d="M14 55h112" stroke-width="2.5" stroke="#4FA3FF"/><circle cx="70" cy="55" r="14" stroke="#4FA3FF" stroke-width="2.5"/><path d="M52 10h36M52 100h36" stroke-width="6"/>
         <circle cx="46" cy="78" r="13" fill="#FFC83D"/><circle cx="46" cy="78" r="5" fill="#FFF1D6"/><circle cx="96" cy="30" r="13" fill="#B69CFF"/><circle cx="96" cy="30" r="5" fill="#FFF1D6"/><circle cx="72" cy="62" r="7" fill="${K}"/><path d="M58 70l-8 6M60 66l-10 3" stroke-width="2" opacity=".5"/>`, '0 0 140 110') },
@@ -145,7 +149,7 @@
       setUrl(m.room.id);
       renderSoon();
     }
-    else if (m.t === 'ah') ahFrame(m.f);
+    else if (m.t === 'ah') { if (S.room && S.room.game === 'tug') tugFrame(m.f); else ahFrame(m.f); }
     else if (m.t === 'error') { toast(m.text); haptic('notificationOccurred', 'error'); if (S.screen === 'home') { $app.classList.remove('leaving'); $app.querySelector('.picked')?.classList.remove('picked'); } else render(); }
     else if (m.t === 'gone') { toast('Такої кімнати вже нема. Створи нову.'); ui.exiting = false; goHome(true); }
   }
@@ -398,7 +402,7 @@
   function renderGame() {
     $app.className = '';
     const game = S.room.game;
-    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, airhockey: renderAirHockey, twentyone: renderBJ, bulls: renderBulls };
+    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, airhockey: renderAirHockey, twentyone: renderBJ, bulls: renderBulls, reaction: renderReaction, tug: renderTug };
     const st = status();
     const sameRoom = lastRoomId === S.room.id;
     const fresh = sameRoom && !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
@@ -482,7 +486,7 @@
 
   // Скільки тримати результат прихованим — до кінця фінальної анімації кожної гри (мс).
   // Здача й нічия за згодою — без анімації, показуємо одразу.
-  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, airhockey: 700, twentyone: 900, bulls: 900 };
+  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, airhockey: 700, twentyone: 900, bulls: 900, reaction: 600, tug: 600 };
   function holdFor(game) {
     const g = S.g, pg = prev.g;
     if (ui.endedNow) return S.room.end && (S.room.end.by === 'resign' || S.room.end.by === 'agreed') ? 0 : END_HOLD[game] || 800;
@@ -755,6 +759,16 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
+      case 'reaction': {
+        const o = opp(), away = o && !o.bot && !o.online;
+        if (away) return { title: 'Пауза', hint: `${n} вийшов — чекаємо.` };
+        return { title: `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}`, mine: true, hint: `До ${g.to}. Тисни, щойно стане зеленим. Раніше — фальстарт.` };
+      }
+      case 'tug': {
+        const o = opp(), away = o && !o.bot && !o.online;
+        if (away) return { title: 'Пауза', hint: `${n} вийшов — чекаємо.` };
+        return { title: `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}`, mine: true, hint: `До ${g.to}. Тапай кнопку якнайшвидше.` };
+      }
       case 'twentyone': {
         const lr = g.lastRound;
         const fresh = lr && lr.round === g.round - 1 && g.hand.length === 2 && g.oppCount === 2 && !(g.last && g.last.n > lr.n);
@@ -830,6 +844,7 @@
     else if (game === 'dots') why = `Квадратів: ${g.score[S.me]} у тебе, ${g.score[1 - S.me]} у ${n}.`;
     else if (game === 'rps') why = `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'battleship') why = w === S.me ? 'Весь флот суперника на дні.' : 'Твій флот на дні.';
+    else if (game === 'reaction' || game === 'tug') why = `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'twentyone') why = `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'bulls') why = g.oppSecret ? `Число ${n}: ${g.oppSecret}. У тебе ${g.mine.length} ${g.mine.length === 1 ? 'спроба' : g.mine.length < 5 ? 'спроби' : 'спроб'}.` : '';
     else if (game === 'durak' && w === 'draw') why = 'Обидва скинули карти одночасно.';
@@ -1231,6 +1246,82 @@
     }
     return `<div class="tray reversi"><div class="board">${html}</div></div>`;
   }
+
+  // ---------- Реакція ----------
+  // Час міряє сам телефон: від миті, коли намалював зелене, до дотику. Тому мережа не заважає.
+  const RX = { goKey: null, goT: 0, tapped: null };
+  function renderReaction() {
+    const g = S.g, n = esc(oppName()), lr = g.lastRound;
+    const goKey = S.room.id + ':' + g.go;
+    if (g.phase === 'go' && RX.goKey !== goKey) { RX.goKey = goKey; RX.goT = performance.now(); RX.tapped = null; haptic('impactOccurred', 'heavy'); }
+    if (g.phase !== 'go') RX.tapped = null;
+    const pips = s => Array.from({ length: g.to }, (_, i) => `<i class="${i < g.wins[s] ? 'on' : ''}"></i>`).join('');
+    const fmt = (s) => lr.early[s] ? 'фальстарт' : lr.ms[s] === null ? 'не натиснув' : lr.ms[s] + ' мс';
+    let big = '', small = '';
+    if (g.phase === 'ready') { big = 'Приготуйся'; small = 'Палець над екраном'; }
+    else if (g.phase === 'wait') { big = 'Чекай…'; small = 'Тисни, коли стане зеленим'; }
+    else if (g.phase === 'go') { big = RX.tapped !== null ? `${RX.tapped} мс` : 'Тисни!'; small = RX.tapped !== null ? (g.ms[1 - S.me] !== null ? `${n} теж натиснув` : `Чекаємо ${n}`) : ''; }
+    else if (lr) {
+      big = lr.w === 'draw' ? 'Нічия' : lr.w === S.me ? 'Твій раунд!' : `Раунд у ${n}`;
+      small = `Ти: ${fmt(S.me)}. ${n}: ${fmt(1 - S.me)}`;
+    }
+    return `<div class="rx">
+      <div class="dp-head"><span class="dp-w op">${pips(1 - S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w me">${pips(S.me)}</span></div>
+      <button class="rx-pad ph-${g.phase} ${g.phase === 'go' && RX.tapped !== null ? 'tapped' : ''} ${lr && g.phase === 'pause' ? (lr.w === S.me ? 'won' : lr.w === 'draw' ? '' : 'lost') : ''}" data-rx="1" aria-label="${big}"><b>${big}</b><span>${small}</span></button>
+    </div>`;
+  }
+  $app.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.rx-pad') || !S.room || S.room.game !== 'reaction' || isOver()) return;
+    e.preventDefault();
+    const g = S.g;
+    if (g.phase === 'wait') { send({ t: 'move', a: { type: 'tap', ms: 0 } }); haptic('notificationOccurred', 'error'); return; }
+    if (g.phase !== 'go' || RX.tapped !== null) return;
+    RX.tapped = Math.round(performance.now() - RX.goT);
+    send({ t: 'move', a: { type: 'tap', ms: RX.tapped } });
+    haptic('impactOccurred', 'medium');
+    const pad = $app.querySelector('.rx-pad');
+    if (pad) { pad.querySelector('b').textContent = RX.tapped + ' мс'; pad.classList.add('tapped'); }
+  });
+
+  // ---------- Канат ----------
+  const TUG = { f: null };
+  function tugFrame(fr) {
+    TUG.f = fr;
+    const knot = $app.querySelector('.tug-knot'), cnt = $app.querySelector('.tug-count');
+    if (!knot || !S.g) return;
+    const p = (S.me === 0 ? fr.pos : -fr.pos) / S.g.pull; // >0 — до мене
+    knot.style.setProperty('--p', p);
+    $app.querySelector('.tug-rope')?.style.setProperty('--p', p);
+    if (cnt) cnt.textContent = fr.ph === 'count' ? Math.max(1, Math.ceil(3 - fr.t)) : '';
+    const btn = $app.querySelector('.tug-btn');
+    if (btn) btn.disabled = fr.ph !== 'play';
+  }
+  function renderTug() {
+    const g = S.g, n = esc(oppName()), lr = g.lastRound;
+    const pos = TUG.f && TUG.f.ph === g.phase ? TUG.f.pos : g.pos;
+    const p = (S.me === 0 ? pos : -pos) / g.pull;
+    const pips = s => Array.from({ length: g.to }, (_, i) => `<i class="${i < g.wins[s] ? 'on' : ''}"></i>`).join('');
+    const note = g.phase === 'pause' && lr ? (lr.w === S.me ? 'Перетягнув!' : `${n} перетягнув`) : g.phase === 'count' ? 'Приготуйся…' : '';
+    return `<div class="tug">
+      <div class="dp-head"><span class="dp-w op">${pips(1 - S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w me">${pips(S.me)}</span></div>
+      <div class="tug-field" style="--p:${p}">
+        <span class="tug-side op">${n}</span>
+        <div class="tug-rope" style="--p:${p}"><i class="tug-line op"></i><i class="tug-line mid"></i><i class="tug-line me"></i><span class="tug-knot" style="--p:${p}"></span></div>
+        <span class="tug-side me">Ти</span>
+        <b class="tug-count">${g.phase === 'count' ? 3 : ''}</b>
+      </div>
+      <p class="tug-note">${note}</p>
+      <button class="tug-btn" data-tug="1" ${g.phase === 'play' ? '' : 'disabled'}>Тягни!</button>
+    </div>`;
+  }
+  $app.addEventListener('pointerdown', e => {
+    const b = e.target.closest('.tug-btn');
+    if (!b || b.disabled || !S.room || S.room.game !== 'tug' || isOver()) return;
+    e.preventDefault();
+    send({ t: 'rt' });
+    haptic('impactOccurred', 'light');
+    b.animate([{ transform: 'scale(.94)' }, { transform: 'none' }], { duration: 120 });
+  });
 
   // ---------- 21 (очко) ----------
   function renderBJ() {
@@ -2411,6 +2502,21 @@
         'По черзі ставите камінці на поле 15×15.',
         'Перший, хто збере 5 своїх підряд — по горизонталі, вертикалі чи діагоналі, — виграв.',
         'Стеж за відкритими трійками й четвірками суперника: їх треба закривати одразу.',
+      ] },
+    reaction: {
+      fig: `<div class="fig-ah"><span class="rx-fig"></span><span class="rx-fig go"></span></div>`,
+      rules: [
+        'Екран червоний — чекай. Щойно спалахне зеленим — тисни якнайшвидше.',
+        'Хто швидше — бере раунд. Час рахує твій телефон, тож інтернет не заважає.',
+        'Натиснув до зеленого — фальстарт, раунд програно.',
+        'Гра до 3 виграних раундів.',
+      ] },
+    tug: {
+      fig: `<div class="fig-ah"><span class="bj-fig">← Тягни! →</span></div>`,
+      rules: [
+        'Після відліку тапай кнопку «Тягни!» якнайшвидше — кожен тап тягне канат до тебе.',
+        'Перетягнув вузол за свою лінію — раунд твій.',
+        'Гра до 2 виграних раундів.',
       ] },
     twentyone: {
       fig: `<div class="fig-ah"><span class="bj-fig">Т + 10 = 21</span></div>`,

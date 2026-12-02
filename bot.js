@@ -18,7 +18,7 @@ module.exports = function startBot({ app, token, publicUrl, onUsername }) {
         reply_markup: new InlineKeyboard().webApp('Зайти в гру', appUrl(room)),
       });
     }
-    return ctx.reply('12 ігор на двох: дурак, нарди, морський бій, шахи, покер на кістках і ще купа. Відкривай, обирай гру і кидай кенту запрошення.', {
+    return ctx.reply('14 ігор на двох: дурак, 21, морський бій, шахи, аерохокей, реакція, канат і ще купа. Відкривай, обирай гру і кидай кенту запрошення.', {
       reply_markup: new InlineKeyboard().webApp('Грати', appUrl()),
     });
   });
@@ -48,7 +48,7 @@ module.exports = function startBot({ app, token, publicUrl, onUsername }) {
         console.log('PUBLIC_URL не https — Telegram не відкриє Mini App. Для тесту використай cloudflared.');
       }
       await bot.api.setMyCommands([{ command: 'play', description: 'Відкрити ігри' }]);
-      await bot.api.setMyDescription('Ігри на двох прямо в Telegram: дурак, нарди, морський бій, шахи, шашки, покер на кістках, 4 в ряд, реверсі, крапки, камінь-ножиці-папір, п’ять у ряд, хрестики-нолики. Стіл на вечір зі спільним рахунком, а як кент походив — бот нагадає.').catch(() => {});
+      await bot.api.setMyDescription('Ігри на двох прямо в Telegram: дурак, 21, бики і корови, морський бій, шахи, шашки, аерохокей, реакція, канат, 4 в ряд, реверсі, крапки, камінь-ножиці-папір, п’ять у ряд, хрестики-нолики. Стіл на вечір зі спільним рахунком, а як кент походив — бот нагадає.').catch(() => {});
       if (useWebhook) {
         await bot.api.setWebhook(publicUrl + hookPath, { secret_token: secret, drop_pending_updates: false });
         console.log(`Бот @${bot.botInfo.username} працює через вебхук`);
