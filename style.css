@@ -1108,7 +1108,7 @@ canvas.ah { display: block; touch-action: none; user-select: none; -webkit-user-
 .dm-ah .ah-t { animation: ahT 4s ease-in-out infinite; }
 @keyframes ahT { 0% { opacity: 0; left: 110px; top: 132px; } 6% { opacity: .9; left: 110px; top: 132px; } 30% { left: 150px; top: 112px; opacity: .9; } 38% { left: 138px; top: 96px; opacity: .9; } 60% { left: 130px; top: 126px; opacity: .9; } 70%, 100% { opacity: 0; left: 130px; top: 126px; } }
 
-@media (prefers-reduced-motion: reduce) { .demo *, .demo *::before { animation-duration: 0s !important; animation-iteration-count: 1 !important; } }
+/* сценки «Як грати» — це інструкція, тож граються навіть із «менше руху» */
 .demo .card { display: block; }
 
 .rx-pad { padding: 12px 14px; }
