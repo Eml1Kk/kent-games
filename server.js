@@ -140,7 +140,48 @@ function broadcast(room) {
     }));
   }
   scheduleBot(room);
+  scheduleNudges(room);
   store.save(room);
+}
+
+// ---------- Нагадування в Telegram ----------
+// Якщо від гравця чекають ходу (чи він потрібен за столом), а його нема онлайн — через 25 с бот пише в Telegram.
+// Одне нагадування на одну відсутність: лічильник скидається, щойно гравець знову зайшов.
+let tgBot = null;
+const GAME_NAMES = { durak: 'Дурак', nardy: 'Нарди', dice: 'Покер на кістках', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
+const NUDGE_MS = +process.env.NUDGE_MS || 25000;
+// для локальної перевірки без Telegram: NUDGE_LOG=1 — нагадування пишуться в консоль, і для гостей теж
+const NUDGE_LOG = process.env.NUDGE_LOG === '1';
+function nudgeText(room, seat) {
+  const other = room.seats[1 - seat];
+  if (!other || other.bot) return null;
+  const who = other.name || 'Кент';
+  if (room.game && !isOver(room)) {
+    const G = GAMES[room.game];
+    let need = false;
+    try { need = AI.needsAct(room.game, room.state, seat, G); } catch { need = false; }
+    return need ? `${who} чекає на тебе: «${GAME_NAMES[room.game] || room.game}», твій хід!` : null;
+  }
+  if (room.proposal && room.proposal.by !== seat && room.series.champion === null) return `${who} кличе зіграти в «${GAME_NAMES[room.proposal.game] || room.proposal.game}». Заходь за стіл!`;
+  if (isOver(room) && room.rematch[1 - seat] && !room.rematch[seat]) return `${who} хоче реванш у «${GAME_NAMES[room.game] || room.game}»`;
+  return null;
+}
+function scheduleNudges(room) {
+  room.nudged ||= [0, 0]; room.nudgeT ||= [null, null];
+  for (const seat of [0, 1]) {
+    const s = room.seats[seat];
+    if (!s || s.bot || !(String(s.pid).startsWith('tg') || NUDGE_LOG)) continue;
+    if (online(room, seat)) { room.nudged[seat] = 0; clearTimeout(room.nudgeT[seat]); room.nudgeT[seat] = null; continue; }
+    if (!tgBot || room.nudged[seat] || room.nudgeT[seat] || !nudgeText(room, seat)) continue;
+    room.nudgeT[seat] = setTimeout(async () => {
+      room.nudgeT[seat] = null;
+      if (!rooms.has(room.id) || online(room, seat) || room.nudged[seat]) return;
+      const text = nudgeText(room, seat);
+      if (!text) return;
+      room.nudged[seat] = Date.now();
+      await tgBot.notify(String(s.pid).slice(2), text, room.id);
+    }, NUDGE_MS);
+  }
 }
 
 // ---------- Бот-суперник ----------
@@ -326,7 +367,8 @@ function handle(ws, msg) {
 
 // ---------- HTTP ----------
 const app = express();
-if (BOT_TOKEN) require('./bot')({ app, token: BOT_TOKEN, publicUrl: PUBLIC_URL, onUsername: u => { if (!BOT_USERNAME) BOT_USERNAME = u; } });
+if (NUDGE_LOG) tgBot = { notify: async (chat, text, room) => { console.log('NUDGE', chat, room, text); return true; } };
+if (BOT_TOKEN) tgBot = require('./bot')({ app, token: BOT_TOKEN, publicUrl: PUBLIC_URL, onUsername: u => { if (!BOT_USERNAME) BOT_USERNAME = u; } });
 app.get('/config.js', (_, res) => {
   res.type('js').send(`window.KENT_CONFIG=${JSON.stringify({ bot: BOT_USERNAME, app: APP_NAME })};`);
 });

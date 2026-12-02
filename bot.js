@@ -18,13 +18,19 @@ module.exports = function startBot({ app, token, publicUrl, onUsername }) {
         reply_markup: new InlineKeyboard().webApp('Зайти в гру', appUrl(room)),
       });
     }
-    return ctx.reply('10 ігор на двох: дурак, морський бій, шахи, шашки, 4 в ряд і ще купа. Відкривай, обирай гру і кидай кенту запрошення.', {
+    return ctx.reply('12 ігор на двох: дурак, нарди, морський бій, шахи, покер на кістках і ще купа. Відкривай, обирай гру і кидай кенту запрошення.', {
       reply_markup: new InlineKeyboard().webApp('Грати', appUrl()),
     });
   });
   bot.command('play', ctx => ctx.reply('Погнали:', { reply_markup: new InlineKeyboard().webApp('Грати', appUrl()) }));
   bot.on('message', ctx => ctx.reply('Тисни «Грати» внизу або напиши /play.', { reply_markup: new InlineKeyboard().webApp('Грати', appUrl()) }));
   bot.catch(e => console.error('Помилка бота:', e.message));
+
+  // Нагадування «твій хід»: пише лише тим, хто хоч раз натискав Start у боті (інакше Telegram не дозволить)
+  const notify = (chatId, text, room) => bot.api.sendMessage(chatId, text, {
+    reply_markup: new InlineKeyboard().webApp('Зайти в гру', appUrl(room)),
+    disable_notification: false,
+  }).then(() => true, e => { console.log('Нагадування не надіслано:', e.description || e.message); return false; });
 
   if (useWebhook) {
     app.post(hookPath,
@@ -42,7 +48,7 @@ module.exports = function startBot({ app, token, publicUrl, onUsername }) {
         console.log('PUBLIC_URL не https — Telegram не відкриє Mini App. Для тесту використай cloudflared.');
       }
       await bot.api.setMyCommands([{ command: 'play', description: 'Відкрити ігри' }]);
-      await bot.api.setMyDescription('Ігри на двох прямо в Telegram: дурак, морський бій, шахи, шашки, 4 в ряд, реверсі, крапки, камінь-ножиці-папір, п’ять у ряд, хрестики-нолики.').catch(() => {});
+      await bot.api.setMyDescription('Ігри на двох прямо в Telegram: дурак, нарди, морський бій, шахи, шашки, покер на кістках, 4 в ряд, реверсі, крапки, камінь-ножиці-папір, п’ять у ряд, хрестики-нолики. Стіл на вечір зі спільним рахунком, а як кент походив — бот нагадає.').catch(() => {});
       if (useWebhook) {
         await bot.api.setWebhook(publicUrl + hookPath, { secret_token: secret, drop_pending_updates: false });
         console.log(`Бот @${bot.botInfo.username} працює через вебхук`);
@@ -54,4 +60,5 @@ module.exports = function startBot({ app, token, publicUrl, onUsername }) {
       console.error('Не вдалося запустити бота:', e.message);
     }
   })();
+  return { notify };
 };

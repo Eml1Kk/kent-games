@@ -15,7 +15,7 @@ async function cmd(...args) {
 }
 
 // Те, що не треба зберігати: таймери бота і службові поля
-const pack = room => JSON.stringify(room, (k, v) => (k === 'botTimer' || k === 'saveT' ? undefined : v));
+const pack = room => JSON.stringify(room, (k, v) => (k === 'botTimer' || k === 'nudgeT' || k === 'saveT' ? undefined : v));
 
 function save(room) {
   if (!enabled) return;
