@@ -101,6 +101,11 @@ function step(s, dt) {
     if (p.y < -PR) return goal(s, 0);
     if (p.y > H + PR) return goal(s, 1);
   }
+  // шайба затиснута між битою й бортом: борт виштовхнув її назад у биту — тоді відсуваємо биту, а не шайбу
+  for (const seat of [0, 1]) {
+    const m = s.mallets[seat], dx = m.x - p.x, dy = m.y - p.y, d = Math.hypot(dx, dy), R = PR + MR;
+    if (d < R && d > 0) { const b = bounds(seat); m.x = clamp(p.x + dx / d * R, b.x0, b.x1); m.y = clamp(p.y + dy / d * R, b.y0, b.y1); }
+  }
   const sp = Math.hypot(p.vx, p.vy);
   if (sp > MAX_PUCK) { p.vx *= MAX_PUCK / sp; p.vy *= MAX_PUCK / sp; }
   // шайба «заснула» в кутку — легенько штовхаємо до центру

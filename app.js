@@ -95,11 +95,11 @@
       art: A(`<circle cx="30" cy="44" r="18" fill="${K}"/><circle cx="50" cy="36" r="18" fill="${CR}"/><path d="M58 60c6 4 12 2 14-4m0 0l-6 1m6-1l1 6"/>`) },
     dots: { name: 'Крапки', desc: 'Закрий більше квадратів', color: 'var(--tomato)',
       art: A(`<path d="M18 18h22v22H18z" fill="#4FA3FF"/><path d="M40 18h22M40 40v22M18 40v22"/><g fill="${CR}"><circle cx="18" cy="18" r="5"/><circle cx="40" cy="18" r="5"/><circle cx="62" cy="18" r="5"/><circle cx="18" cy="40" r="5"/><circle cx="40" cy="40" r="5"/><circle cx="62" cy="40" r="5"/><circle cx="18" cy="62" r="5"/><circle cx="40" cy="62" r="5"/><circle cx="62" cy="62" r="5"/></g>`) },
-    rps: { name: 'Камінь, ножиці, папір', desc: 'До трьох перемог', color: 'var(--sun)',
+    rps: { name: 'Камінь, ножиці, папір', short: 'КНП', desc: 'До трьох перемог', color: 'var(--sun)',
       art: '' },
     gomoku: { name: 'П’ять у ряд', desc: 'Поле 15×15', color: 'var(--lilac)',
       art: A(`<path d="M12 20h56M12 34h56M12 48h56M12 62h56M20 12v56M34 12v56M48 12v56M62 12v56" stroke-width="2" opacity=".5"/><circle cx="20" cy="62" r="6" fill="#FF5B4F"/><circle cx="34" cy="48" r="6" fill="#FF5B4F"/><circle cx="48" cy="34" r="6" fill="#FF5B4F"/><circle cx="62" cy="20" r="6" fill="#FF5B4F"/><circle cx="48" cy="62" r="6" fill="#4FA3FF"/>`) },
-    ttt: { name: 'Хрестики-нолики', desc: 'Три в ряд, на розминку', color: 'var(--mint)',
+    ttt: { name: 'Хрестики-нолики', short: 'Хрестики', desc: 'Три в ряд, на розминку', color: 'var(--mint)',
       art: A(`<path d='M30 10v60M50 10v60M10 30h60M10 50h60' stroke-width='4'/><path d='M14 14l12 12M26 14L14 26M54 54l12 12M66 54L54 66' stroke='#FF5B4F' stroke-width='5'/><circle cx='40' cy='40' r='7' stroke='#4FA3FF' stroke-width='5'/><circle cx='60' cy='20' r='7' stroke='#4FA3FF' stroke-width='5'/>`) },
     airhockey: { name: 'Аерохокей', desc: 'Наживо, до 7 голів', color: 'var(--sky)', wide: true,
       art: A(`<rect x="14" y="10" width="112" height="90" rx="16" fill="#E9F4FF"/><path d="M14 55h112" stroke-width="2.5" stroke="#4FA3FF"/><circle cx="70" cy="55" r="14" stroke="#4FA3FF" stroke-width="2.5"/><path d="M52 10h36M52 100h36" stroke-width="6"/>
@@ -344,7 +344,7 @@
   const BACK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>';
   function topBar() {
     return `<div class="top">
-      <button class="back" data-act="home">${BACK}Меню</button>
+      <button class="back" data-act="home">${BACK}<span class="back-t">Меню</span></button>
       <span class="top-r"><button class="helpbtn snd ${sfx.on ? '' : 'off'}" data-act="sound" aria-label="Звук" aria-pressed="${sfx.on}">${ICON.sound}</button><button class="helpbtn" data-act="help" data-game="${S.room.game}" aria-label="Як грати">?</button><span class="gamechip">${esc(GAMES[S.room.game].short || GAMES[S.room.game].name)}</span></span>
     </div>`;
   }
@@ -1068,7 +1068,7 @@
     const hist = (r.history || []).map(h => `<span class="hchip ${h.w === 'draw' ? 'd' : h.w === me ? 'w' : 'l'}" title="${esc(GAMES[h.g]?.name || '')}">${esc(GAMES[h.g]?.name || '')}</span>`).join('');
     $app.innerHTML = `
       <div class="top">
-        <button class="back" data-act="home">${BACK}Меню</button>
+        <button class="back" data-act="home">${BACK}<span class="back-t">Меню</span></button>
         <span class="top-r"><button class="helpbtn snd ${sfx.on ? '' : 'off'}" data-act="sound" aria-label="Звук" aria-pressed="${sfx.on}">${ICON.sound}</button><span class="gamechip" style="--c:var(--sun)">Стіл ${esc(r.id)}</span></span>
       </div>
       <section class="board-tablo" aria-label="Рахунок вечора">
@@ -1318,7 +1318,7 @@
     if (!ST.raf) ST.raf = requestAnimationFrame(stopTick);
     return `<div class="rx">
       <div class="dp-head"><span class="dp-w me">${pips(S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w op">${pips(1 - S.me)}</span></div>
-      <button class="rx-pad st-pad ph-${g.phase} ${g.phase === 'run' && ST.mine !== null ? 'tapped' : ''} ${lr && g.phase === 'pause' ? (lr.w === S.me ? 'won' : lr.w === 'draw' ? '' : 'lost') : ''}" data-st="1"><b class="st-time">${big}</b><span>${small}</span></button>
+      <button class="rx-pad st-pad ph-${g.phase} ${g.phase === 'run' && ST.mine !== null ? 'tapped' : ''} ${lr && g.phase === 'pause' ? (lr.w === S.me ? 'won' : lr.w === 'draw' ? '' : 'lost') : ''}" data-st="1"><b class="st-time ${g.phase === 'run' ? 'num' : ''}">${big}</b><span>${small}</span></button>
     </div>`;
   }
   function stopTick() {
@@ -1518,18 +1518,47 @@
     for (let i = 0; i < fs_.length - 1; i++) if (fs_[i + 1].t >= now) { a = fs_[i]; b = fs_[i + 1]; break; } else { a = fs_[i]; b = fs_[i + 1]; }
     const k = Math.max(0, Math.min(1.25, (now - a.t) / Math.max(1, b.t - a.t)));
     const L = (u, v) => u + (v - u) * k;
-    // шайба: від останнього кадру — вперед на його вік і пів пінгу (з відскоком від бортів)
+    // шайба: телефон сам рахує її рух (з бортами й ударом твоєю битою) і плавно підтягує до сервера —
+    // без стрибків, коли кадри приходять нерівно, і без «прольоту» крізь биту до підтвердження удару
     const lf = fs_[fs_.length - 1], g = S.g;
     let pp = [L(a.f.p[0], b.f.p[0]), L(a.f.p[1], b.f.p[1])];
-    if (lf.f.ph === 'play' && g && g.W) {
-      const age = Math.min(0.25, (performance.now() - lf.t) / 1000 + (AH.rtt || 80) / 2000);
-      let x = lf.f.p[0] + lf.f.p[2] * age, y = lf.f.p[1] + lf.f.p[3] * age;
-      if (x < g.PR) x = 2 * g.PR - x; if (x > g.W - g.PR) x = 2 * (g.W - g.PR) - x;
-      const mouth = Math.abs(x - g.W / 2) < g.GOAL;
-      if (!mouth) { if (y < g.PR) y = 2 * g.PR - y; if (y > g.H - g.PR) y = 2 * (g.H - g.PR) - y; }
-      pp = [x, y];
-    }
+    if (lf.f.ph === 'play' && g && g.W) pp = ahSim(lf, g);
+    else AH.sim = null;
     return { p: pp, m: [0, 1].map(i => [L(a.f.m[i][0], b.f.m[i][0]), L(a.f.m[i][1], b.f.m[i][1])]), ph: b.f.ph, u: b.f.u };
+  }
+  function ahSim(lf, g) {
+    const now = performance.now();
+    // куди сервер, найімовірніше, поставив шайбу зараз + пів пінгу
+    const age = Math.min(0.3, (now - lf.t) / 1000 + (AH.rtt || 80) / 2000);
+    const tgt = { x: lf.f.p[0] + lf.f.p[2] * age, y: lf.f.p[1] + lf.f.p[3] * age, vx: lf.f.p[2], vy: lf.f.p[3] };
+    let sm = AH.sim;
+    const dt = sm ? Math.min(0.05, (now - sm.t) / 1000) : 0;
+    if (!sm) sm = AH.sim = { ...tgt, t: now, trustUntil: 0 };
+    sm.t = now;
+    // крок фізики
+    const fr = Math.pow(0.72, dt);
+    sm.x += sm.vx * dt; sm.y += sm.vy * dt; sm.vx *= fr; sm.vy *= fr;
+    const mouth = Math.abs(sm.x - g.W / 2) < g.GOAL;
+    if (sm.x < g.PR) { sm.x = g.PR; sm.vx = Math.abs(sm.vx) * 0.92; }
+    if (sm.x > g.W - g.PR) { sm.x = g.W - g.PR; sm.vx = -Math.abs(sm.vx) * 0.92; }
+    if (!mouth) { if (sm.y < g.PR) { sm.y = g.PR; sm.vy = Math.abs(sm.vy) * 0.92; } if (sm.y > g.H - g.PR) { sm.y = g.H - g.PR; sm.vy = -Math.abs(sm.vy) * 0.92; } }
+    // удар твоєю битою (там, де вона на екрані), у координатах столу
+    if (AH.target) {
+      const [vx, vy] = AH.target.view, [mx, my] = ahFlip(vx, vy, g);
+      const pm = AH.prevMal, mvx = pm && dt ? (mx - pm[0]) / dt : 0, mvy = pm && dt ? (my - pm[1]) / dt : 0;
+      AH.prevMal = [mx, my];
+      const dx = sm.x - mx, dy = sm.y - my, d = Math.hypot(dx, dy), R = g.PR + g.MR;
+      if (d < R && d > 0) {
+        const nx = dx / d, ny = dy / d; sm.x = mx + nx * R; sm.y = my + ny * R;
+        const vn = (sm.vx - mvx) * nx + (sm.vy - mvy) * ny;
+        if (vn < 0) { sm.vx -= 1.85 * vn * nx; sm.vy -= 1.85 * vn * ny; const sp = Math.hypot(sm.vx, sm.vy); if (sp > 2.1) { sm.vx *= 2.1 / sp; sm.vy *= 2.1 / sp; } sm.trustUntil = now + (AH.rtt || 80) + 120; }
+      }
+    } else AH.prevMal = null;
+    // підтягування до сервера: після свого удару трохи довіряємо собі, поки сервер його не підтвердить
+    const ex = tgt.x - sm.x, ey = tgt.y - sm.y, err = Math.hypot(ex, ey);
+    if (err > 0.35) { Object.assign(sm, tgt); }
+    else if (now > sm.trustUntil) { const k = Math.min(1, dt * 9); sm.x += ex * k; sm.y += ey * k; sm.vx += (tgt.vx - sm.vx) * k; sm.vy += (tgt.vy - sm.vy) * k; }
+    return [sm.x, sm.y];
   }
   function ahDraw() {
     AH.raf = 0;
