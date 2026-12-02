@@ -2531,10 +2531,7 @@
   const mc = (rk, su, extra = '') => { const f = cardFace(rk, su); return `<span class="card ${f.cls} ${extra}" style="--w:52px">${f.html}</span>`; };
   const HELP = {
     durak: {
-      fig: `<div class="fig-courts">${[[11, 'S'], [12, 'H'], [13, 'C'], [14, 'D']].map(([r, su]) => `<figure>${mc(r, su)}<figcaption>${COURT[r][2]}</figcaption></figure>`).join('')}</div><div class="fig-durak">
-        <div class="fd"><div class="fd-pair">${mc(7, 'H')}${mc(9, 'H', 'beat')}</div><small>старша тієї ж масті</small></div>
-        <div class="fd"><div class="fd-pair">${mc(13, 'S')}${mc(6, 'D', 'beat trumpy')}</div><small>козир б’є будь-яку</small></div>
-      </div>`,
+      fig: `<div class="demo dm-dk"><span class="dk-a">${mc(7, 'S')}</span><span class="dk-d">${mc(10, 'S')}</span><b class="dm-pop dk-bito">Бито!</b><i class="tap dk-t"></i></div><p class="fig-cap">Кладеш карту — суперник б’є старшою тієї ж масті або козирем</p><div class="fig-courts">${[[11, 'S'], [12, 'H'], [13, 'C'], [14, 'D']].map(([r, su]) => `<figure>${mc(r, su)}<figcaption>${COURT[r][2]}</figcaption></figure>`).join('')}</div>`,
       rules: [
         'Колода 36 карт: від шістки до туза. Фігури підписані літерою: В — валет, Д — дама, К — король, Т — туз.',
         'Кожному по 6 карт. Остання карта колоди лежить відкрита — її масть козирна.',
@@ -2613,7 +2610,7 @@
         'Стеж за відкритими трійками й четвірками суперника: їх треба закривати одразу.',
       ] },
     corners: {
-      fig: `<div class="fig-ah"><span class="bj-fig">↗ ↗ ↗</span></div>`,
+      fig: `<div class="demo dm-cn"><div class="cn-grid">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; return `<span class="${(r + c) % 2 ? 'd' : ''} ${r < 2 && c > 2 ? 'goal' : ''}"></span>`; }).join('')}</div><i class="cn-p b1"></i><i class="cn-p b2"></i><i class="cn-p mv"></i><i class="cn-dot d1"></i><i class="cn-dot d2"></i><i class="tap cn-t"></i></div><p class="fig-cap">Стрибай через будь-які шашки — хоч кілька разів за хід — до жовтого кута</p>`,
       rules: [
         'У кожного 9 шашок у своєму куті. Треба перевести всі в протилежний кут — туди, де стоять шашки суперника.',
         'Хід: на сусідню клітинку вгору, вниз, вліво чи вправо. Або стрибок через будь-яку шашку на вільну клітинку за нею — стрибків за хід може бути кілька.',
@@ -2622,7 +2619,7 @@
         'Після 30-го ходу ніхто не має лишатися вдома: хто засидівся — програв.',
       ] },
     stop10: {
-      fig: `<div class="fig-ah"><span class="bj-fig">10,00</span></div>`,
+      fig: `<div class="demo dm-st"><div class="st-mini"><i class="a">0,00</i><i class="b">1,00</i><i class="c">2,00</i><i class="d">3,00</i><i class="h">?,??</i><i class="r">9,96<small>−0,04</small></i></div><i class="tap st-t"></i></div><p class="fig-cap">Через 3 секунди цифри зникнуть — рахуй про себе і тисни на 10</p>`,
       rules: [
         'Після старту йде секундомір. Через 3 секунди цифри зникають.',
         'Натисни, коли, на твою думку, мине рівно 10 секунд.',
@@ -2630,7 +2627,7 @@
         'Час рахує твій телефон, тож інтернет не заважає.',
       ] },
     reaction: {
-      fig: `<div class="fig-ah"><span class="rx-fig"></span><span class="rx-fig go"></span></div>`,
+      fig: `<div class="demo dm-rx"><div class="rx-mini"><i class="w">Чекай…</i><i class="g">Тисни!</i><i class="r">231 мс</i></div><i class="tap rx-t"></i></div><p class="fig-cap">Поки червоне — чекай. Зелене — тисни. Раніше — фальстарт</p>`,
       rules: [
         'Екран червоний — чекай. Щойно спалахне зеленим — тисни якнайшвидше.',
         'Хто швидше — бере раунд. Час рахує твій телефон, тож інтернет не заважає.',
@@ -2638,14 +2635,14 @@
         'Гра до 3 виграних раундів.',
       ] },
     tug: {
-      fig: `<div class="fig-ah"><span class="bj-fig">← Тягни! →</span></div>`,
+      fig: `<div class="demo dm-tug"><span class="tg-l">Ти</span><div class="tg-rope"><i class="tg-line me"></i><i class="tg-line op"></i><b class="tg-knot"></b></div><span class="tg-r">Кент</span><span class="dm-btn tg-btn">Тягни!</span><i class="tap tg-t"></i></div><p class="fig-cap">Що частіше тапаєш — то швидше вузол їде до твоєї лінії</p>`,
       rules: [
         'Після відліку тапай кнопку «Тягни!» якнайшвидше — кожен тап тягне канат до тебе.',
         'Перетягнув вузол за свою лінію — раунд твій.',
         'Гра до 2 виграних раундів.',
       ] },
     twentyone: {
-      fig: `<div class="fig-ah"><span class="bj-fig">Т + 10 = 21</span></div>`,
+      fig: `<div class="demo dm-bj"><span class="bj-a">${mc(10, 'H')}</span><span class="bj-b">${mc(13, 'C')}</span><span class="bj-c">${mc(7, 'S')}</span><span class="bj-sum"><i class="s1">14</i><i class="s2">21</i></span><b class="dm-pop bj-ok">21!</b><span class="dm-btn bj-btn">Ще карту</span><i class="tap bj-t"></i></div><p class="fig-cap">10 + король (4) = 14 → ще карту → 7 → рівно 21</p>`,
       rules: [
         'Колода 36 карт. Валет — 2 очки, дама — 3, король — 4, туз — 11, решта — за номіналом.',
         'Кожному по дві карти. По черзі добираєте («Ще карту») або зупиняєтесь («Досить»).',
@@ -2654,7 +2651,7 @@
         'Хто ближче до 21 — бере раунд. Гра до 5 виграних раундів.',
       ] },
     bulls: {
-      fig: `<div class="fig-ah"><span class="bj-fig">4 7 1 9 → <span class="bc-b">1</span> <span class="bc-k">2</span></span></div>`,
+      fig: `<div class="demo dm-bc"><div class="bc-dslots">${[1, 2, 3, 4].map((d, i) => `<span class="bc-slot on" style="--i:${i}"><i>${d}</i></span>`).join('')}</div><div class="dm-pop bc-res"><span class="bc-g">1234</span><span class="bc-b">1</span><span class="bc-k">2</span></div></div><p class="fig-cap">Загадано 1 5 4 3: «1» на місці — бик, «3» і «4» є, але не там — дві корови</p>`,
       rules: [
         'Кожен загадує число з 4 різних цифр (можна з нулем на початку).',
         'По черзі вгадуєте число суперника. На кожну спробу гра каже, скільки биків і корів.',
@@ -2663,7 +2660,7 @@
         'Хто першим вгадав — виграв. Якщо вгадав той, хто починав, у другого ще одна спроба: вгадає — нічия.',
       ] },
     airhockey: {
-      fig: `<div class="fig-ah"><span class="ah-fig"></span></div>`,
+      fig: `<div class="demo dm-ah"><div class="ah-rink"><i class="ah-goal top"></i><i class="ah-goal bot"></i><i class="ah-mid"></i><b class="ah-puck"></b><b class="ah-mal"></b><b class="dm-pop ah-gol">Гол!</b></div><i class="tap ah-t"></i></div><p class="fig-cap">Тягни свою биту пальцем і бий шайбу у ворота зверху</p>`,
       rules: [
         'Гра наживо: обидва водять своїми битами одночасно.',
         'Тягни биту пальцем по своїй (нижній) половині столу. Через центральну лінію заходити не можна.',

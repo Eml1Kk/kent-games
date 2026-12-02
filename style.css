@@ -989,3 +989,123 @@ canvas.ah { display: block; touch-action: none; user-select: none; -webkit-user-
 .st-pad.ph-run.tapped { background: #1F9C78; }
 .st-time { font-variant-numeric: tabular-nums; font-size: clamp(44px, 15vw, 72px) !important; transition: opacity .3s; }
 .st-time.hidden { opacity: .55; }
+
+/* ---------- Анімовані підказки «Як грати» ---------- */
+.demo { position: relative; width: 260px; height: 150px; margin: 0 auto; }
+.fig-cap { margin: 2px 0 0; }
+.tap { position: absolute; left: 0; top: 0; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; background: rgba(255, 241, 214, .75); border: 2.5px solid var(--ink); box-shadow: 0 0 0 0 rgba(255, 241, 214, .6); opacity: 0; z-index: 9; pointer-events: none; }
+.dm-pop { position: absolute; padding: 5px 11px; border-radius: 10px; border: 2.5px solid var(--ink); font: 800 16px/1 var(--display); background: var(--sun); color: var(--ink); opacity: 0; z-index: 8; box-shadow: 0 3px 0 var(--ink); }
+.dm-btn { position: absolute; padding: 8px 12px; border-radius: 12px; border: 2.5px solid var(--ink); background: var(--sun); color: var(--ink); font: 800 13px/1 var(--display); box-shadow: 0 3px 0 var(--ink); }
+@keyframes tapAt { 0%, 100% { opacity: 0; transform: scale(1.4); } 30% { opacity: 1; transform: scale(1); } 45% { transform: scale(.75); box-shadow: 0 0 0 0 rgba(255, 241, 214, .7); } 70% { opacity: 1; transform: scale(1); box-shadow: 0 0 0 14px rgba(255, 241, 214, 0); } }
+
+/* Дурак */
+.dm-dk .card { --w: 50px; }
+.dm-dk .dk-a, .dm-dk .dk-d { position: absolute; left: 0; top: 0; }
+.dm-dk .dk-a { animation: dkA 4.4s cubic-bezier(.3,.7,.3,1) infinite; }
+.dm-dk .dk-d { animation: dkD 4.4s cubic-bezier(.3,.7,.3,1) infinite; }
+@keyframes dkA { 0%, 14% { transform: translate(20px, 80px) rotate(-6deg); opacity: 1; } 30%, 78% { transform: translate(96px, 22px); opacity: 1; } 92%, 100% { transform: translate(250px, 22px); opacity: 0; } }
+@keyframes dkD { 0%, 34% { transform: translate(210px, -80px) rotate(40deg); opacity: 0; } 50%, 78% { transform: translate(112px, 32px) rotate(14deg); opacity: 1; } 92%, 100% { transform: translate(260px, 32px) rotate(14deg); opacity: 0; } }
+.dm-dk .dk-bito { left: 178px; top: 60px; animation: dmPop 4.4s infinite; --a: 58%; }
+@keyframes dmPop { 0%, 56% { opacity: 0; transform: scale(.4); } 62%, 82% { opacity: 1; transform: scale(1) rotate(-6deg); } 90%, 100% { opacity: 0; transform: scale(1); } }
+.dm-dk .dk-t { animation: dkT 4.4s infinite; }
+@keyframes dkT { 0% { opacity: 0; left: 50px; top: 120px; transform: scale(1.4); } 6% { opacity: 1; transform: scale(1); } 10% { transform: scale(.75); } 16% { opacity: 1; left: 50px; top: 120px; transform: scale(1); } 26% { opacity: 0; left: 120px; top: 60px; } 100% { opacity: 0; } }
+
+/* 21 */
+.dm-bj .card { --w: 50px; }
+.dm-bj > span[class^="bj-"]:not(.bj-sum):not(.bj-btn) { position: absolute; top: 30px; }
+.dm-bj .bj-a { left: 22px; transform: rotate(-6deg); } .dm-bj .bj-b { left: 58px; }
+.dm-bj .bj-c { left: 94px; animation: bjC 4.4s cubic-bezier(.2,.8,.25,1.1) infinite; }
+@keyframes bjC { 0%, 34% { transform: translate(120px, -90px) rotate(35deg); opacity: 0; } 48%, 90% { transform: rotate(6deg); opacity: 1; } 100% { opacity: 0; } }
+.dm-bj .bj-sum { position: absolute; left: 168px; top: 36px; width: 56px; height: 56px; border-radius: 50%; background: var(--cream); border: 3px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.dm-bj .bj-sum i { position: absolute; inset: 0; display: grid; place-items: center; font: 800 22px/1 var(--display); font-style: normal; color: var(--ink); }
+.dm-bj .bj-sum .s1 { animation: bjS1 4.4s infinite; } .dm-bj .bj-sum .s2 { animation: bjS2 4.4s infinite; }
+@keyframes bjS1 { 0%, 46% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes bjS2 { 0%, 46% { opacity: 0; transform: scale(.5); } 54%, 90% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+.dm-bj .bj-ok { left: 160px; top: 4px; animation: dmPop 4.4s infinite; }
+.dm-bj .bj-btn { left: 150px; top: 108px; }
+.dm-bj .bj-t { animation: bjT 4.4s infinite; }
+@keyframes bjT { 0%, 14% { opacity: 0; left: 190px; top: 122px; transform: scale(1.4); } 22% { opacity: 1; transform: scale(1); } 28% { transform: scale(.75); } 36% { opacity: 1; transform: scale(1); } 44%, 100% { opacity: 0; left: 190px; top: 122px; } }
+
+/* Бики і корови */
+.dm-bc .bc-dslots { display: flex; justify-content: center; gap: 8px; padding-top: 10px; }
+.dm-bc .bc-slot { width: 46px; height: 54px; font-size: 26px; background: rgba(255, 241, 214, .1); color: var(--ink); }
+.dm-bc .bc-slot i { font-style: normal; opacity: 0; animation: bcFill 4.4s infinite; animation-delay: calc(var(--i) * .3s); }
+.dm-bc .bc-slot { animation: bcSlot 4.4s infinite; animation-delay: calc(var(--i) * .3s); }
+@keyframes bcFill { 0%, 6% { opacity: 0; transform: scale(.4); } 12%, 82% { opacity: 1; transform: scale(1); } 92%, 100% { opacity: 0; } }
+@keyframes bcSlot { 0%, 6% { background: rgba(255, 241, 214, .1); } 12%, 82% { background: var(--cream); } 92%, 100% { background: rgba(255, 241, 214, .1); } }
+.dm-bc .bc-res { left: 50%; top: 86px; display: flex; gap: 8px; align-items: center; background: rgba(15, 8, 40, .5); color: var(--cream); margin-left: -78px; animation: bcRes 4.4s infinite; }
+.dm-bc .bc-res .bc-g { font-size: 18px; letter-spacing: .12em; }
+@keyframes bcRes { 0%, 42% { opacity: 0; transform: translateY(10px); } 50%, 84% { opacity: 1; transform: none; } 94%, 100% { opacity: 0; } }
+
+/* Реакція */
+.dm-rx .rx-mini { position: absolute; left: 40px; top: 8px; width: 180px; height: 130px; border-radius: 18px; border: 3px solid var(--ink); animation: rxBg 4s infinite; }
+@keyframes rxBg { 0%, 44% { background: #E8453A; } 46%, 100% { background: #34D9A6; } }
+.dm-rx .rx-mini i { position: absolute; inset: 0; display: grid; place-items: center; font: 800 24px/1 var(--display); font-style: normal; opacity: 0; }
+.dm-rx .w { color: var(--cream); animation: rxW 4s infinite; } .dm-rx .g { color: var(--ink); animation: rxG 4s infinite; } .dm-rx .r { color: var(--ink); animation: rxR 4s infinite; }
+@keyframes rxW { 0%, 44% { opacity: 1; } 46%, 100% { opacity: 0; } }
+@keyframes rxG { 0%, 45% { opacity: 0; } 47%, 58% { opacity: 1; transform: scale(1.1); } 60%, 100% { opacity: 0; } }
+@keyframes rxR { 0%, 59% { opacity: 0; } 62%, 95% { opacity: 1; } 100% { opacity: 0; } }
+.dm-rx .rx-t { left: 130px; top: 90px; animation: tapAt 4s infinite; animation-delay: 0s; }
+.dm-rx .rx-t { animation: rxT 4s infinite; }
+@keyframes rxT { 0%, 48% { opacity: 0; transform: scale(1.4); } 54% { opacity: 1; transform: scale(1); } 58% { transform: scale(.75); } 66% { opacity: 1; transform: scale(1); } 74%, 100% { opacity: 0; } }
+
+/* Канат */
+.dm-tug .tg-l, .dm-tug .tg-r { position: absolute; top: 26px; font: 700 13px/1 var(--display); color: var(--sun); }
+.dm-tug .tg-l { left: 0; } .dm-tug .tg-r { right: 0; color: var(--lilac); }
+.dm-tug .tg-rope { position: absolute; left: 34px; right: 40px; top: 12px; height: 40px; border-radius: 10px; background: rgba(15, 8, 40, .4); overflow: hidden; }
+.dm-tug .tg-rope::before { content: ''; position: absolute; left: -40%; right: -40%; top: 50%; height: 7px; margin-top: -3.5px; background: repeating-linear-gradient(60deg, #C98A4B 0 6px, #8A5530 6px 10px); border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); animation: tgRope 4s steps(12) infinite; }
+@keyframes tgRope { 0% { transform: none; } 80%, 100% { transform: translateX(-24%); } }
+.dm-tug .tg-line { position: absolute; top: 4px; bottom: 4px; width: 3px; } .dm-tug .tg-line.me { left: 8%; background: var(--sun); } .dm-tug .tg-line.op { right: 8%; background: var(--lilac); }
+.dm-tug .tg-knot { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; margin: -10px 0 0 -10px; border-radius: 50%; background: #FF5B4F; border: 2.5px solid var(--ink); animation: tgKnot 4s steps(12) infinite; }
+@keyframes tgKnot { 0% { left: 50%; } 80%, 100% { left: 10%; } }
+.dm-tug .tg-btn { left: 50%; top: 78px; transform: translateX(-50%); padding: 14px 40px; font-size: 18px; }
+.dm-tug .tg-t { left: 130px; top: 98px; animation: tgT .33s infinite; }
+@keyframes tgT { 0% { opacity: 1; transform: scale(1); } 50% { opacity: 1; transform: scale(.7); } 100% { opacity: 1; transform: scale(1); } }
+
+/* Куточки */
+.dm-cn .cn-grid { position: absolute; left: 55px; top: 0; width: 150px; height: 150px; display: grid; grid-template: repeat(5, 1fr) / repeat(5, 1fr); border: 3px solid var(--ink); border-radius: 10px; overflow: hidden; }
+.dm-cn .cn-grid span { background: #F3E3C3; } .dm-cn .cn-grid span.d { background: #E2CB9E; }
+.dm-cn .cn-grid span.goal { box-shadow: inset 0 0 0 99px rgba(255, 200, 61, .45); }
+.dm-cn .cn-p, .dm-cn .cn-dot { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 2.5px solid var(--ink); }
+.dm-cn .cn-p { background: var(--sky); } .dm-cn .cn-p.mv { background: var(--tomato); z-index: 3; }
+/* клітинка 30px; центр клітинки (r,c) = (73+30c, 18+30r) */
+.dm-cn .b1 { left: 103px; top: 78px; } .dm-cn .b2 { left: 133px; top: 48px; }
+.dm-cn .mv { animation: cnMv 4.4s cubic-bezier(.45,.05,.35,1) infinite; }
+@keyframes cnMv { 0%, 18% { left: 103px; top: 108px; transform: none; } 30% { left: 103px; top: 78px; transform: scale(1.3); } 40% { left: 103px; top: 48px; transform: none; } 52% { left: 133px; top: 48px; transform: scale(1.3); } 62%, 86% { left: 163px; top: 48px; transform: none; } 96%, 100% { left: 103px; top: 108px; opacity: 0; } }
+.dm-cn .cn-dot { width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 0; background: rgba(15, 8, 40, .35); animation: cnDot 4.4s infinite; }
+.dm-cn .d1 { left: 103px; top: 48px; } .dm-cn .d2 { left: 163px; top: 48px; }
+@keyframes cnDot { 0%, 8% { opacity: 0; } 12%, 40% { opacity: 1; background: #34D9A6; width: 14px; height: 14px; margin: -7px 0 0 -7px; } 62%, 100% { opacity: 0; } }
+.dm-cn .cn-t { animation: cnT 4.4s infinite; }
+@keyframes cnT { 0% { opacity: 0; left: 103px; top: 108px; transform: scale(1.4); } 5% { opacity: 1; transform: scale(1); } 8% { transform: scale(.75); } 12% { opacity: 1; left: 103px; top: 108px; transform: scale(1); } 16% { left: 163px; top: 48px; opacity: 1; transform: scale(1); } 19% { transform: scale(.75); } 24% { opacity: 1; left: 163px; top: 48px; transform: scale(1); } 30%, 100% { opacity: 0; left: 163px; top: 48px; } }
+
+/* Стоп на 10 */
+.dm-st .st-mini { position: absolute; left: 40px; top: 8px; width: 180px; height: 130px; border-radius: 18px; border: 3px solid var(--ink); background: #3B3482; animation: stBg 5s infinite; }
+@keyframes stBg { 0%, 74% { background: #3B3482; } 76%, 100% { background: #1F9C78; } }
+.dm-st .st-mini i { position: absolute; inset: 0; display: grid; place-items: center; align-content: center; gap: 4px; font: 800 34px/1 var(--display); font-style: normal; color: var(--cream); opacity: 0; font-variant-numeric: tabular-nums; }
+.dm-st .st-mini small { font: 700 14px/1 var(--display); color: var(--sun); }
+.dm-st .a { animation: stA 5s infinite; } .dm-st .b { animation: stB 5s infinite; } .dm-st .c { animation: stC 5s infinite; } .dm-st .d { animation: stD 5s infinite; } .dm-st .h { animation: stH 5s infinite; } .dm-st .r { animation: stR 5s infinite; }
+@keyframes stA { 0%, 9% { opacity: 1; } 10%, 100% { opacity: 0; } }
+@keyframes stB { 0%, 9% { opacity: 0; } 10%, 19% { opacity: 1; } 20%, 100% { opacity: 0; } }
+@keyframes stC { 0%, 19% { opacity: 0; } 20%, 29% { opacity: 1; } 30%, 100% { opacity: 0; } }
+@keyframes stD { 0%, 29% { opacity: 0; } 30%, 39% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@keyframes stH { 0%, 39% { opacity: 0; } 42%, 74% { opacity: .6; } 76%, 100% { opacity: 0; } }
+@keyframes stR { 0%, 75% { opacity: 0; transform: scale(.6); } 79%, 96% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.dm-st .st-t { left: 130px; top: 100px; animation: stT 5s infinite; }
+@keyframes stT { 0%, 64% { opacity: 0; transform: scale(1.4); } 70% { opacity: 1; transform: scale(1); } 74% { transform: scale(.75); } 80% { opacity: 1; transform: scale(1); } 86%, 100% { opacity: 0; } }
+
+/* Аерохокей */
+.dm-ah .ah-rink { position: absolute; left: 80px; top: 0; width: 100px; height: 150px; border-radius: 14px; border: 3px solid var(--ink); background: #EAF5FF; overflow: hidden; }
+.dm-ah .ah-goal { position: absolute; left: 30px; width: 40px; height: 6px; background: var(--ink); } .dm-ah .ah-goal.top { top: 0; } .dm-ah .ah-goal.bot { bottom: 0; }
+.dm-ah .ah-mid { position: absolute; left: 0; right: 0; top: 50%; height: 2px; background: #4FA3FF; }
+.dm-ah .ah-puck, .dm-ah .ah-mal { position: absolute; border-radius: 50%; border: 2.5px solid var(--ink); }
+.dm-ah .ah-puck { width: 14px; height: 14px; margin: -7px 0 0 -7px; background: var(--ink); animation: ahPuck 4s cubic-bezier(.2,.7,.3,1) infinite; }
+.dm-ah .ah-mal { width: 24px; height: 24px; margin: -12px 0 0 -12px; background: var(--sun); animation: ahMal 4s ease-in-out infinite; }
+@keyframes ahPuck { 0%, 34% { left: 62px; top: 92px; opacity: 1; } 58% { left: 50px; top: -8px; opacity: 1; } 60%, 100% { left: 50px; top: -8px; opacity: 0; } }
+@keyframes ahMal { 0% { left: 30px; top: 132px; } 30% { left: 70px; top: 112px; } 38% { left: 58px; top: 96px; } 60%, 100% { left: 50px; top: 126px; } }
+.dm-ah .ah-gol { left: 50%; top: 40%; margin-left: -28px; animation: ahGol 4s infinite; }
+@keyframes ahGol { 0%, 58% { opacity: 0; transform: scale(.4); } 64%, 88% { opacity: 1; transform: scale(1) rotate(-6deg); } 96%, 100% { opacity: 0; } }
+.dm-ah .ah-t { animation: ahT 4s ease-in-out infinite; }
+@keyframes ahT { 0% { opacity: 0; left: 110px; top: 132px; } 6% { opacity: .9; left: 110px; top: 132px; } 30% { left: 150px; top: 112px; opacity: .9; } 38% { left: 138px; top: 96px; opacity: .9; } 60% { left: 130px; top: 126px; opacity: .9; } 70%, 100% { opacity: 0; left: 130px; top: 126px; } }
+
+@media (prefers-reduced-motion: reduce) { .demo *, .demo *::before { animation-duration: 0s !important; animation-iteration-count: 1 !important; } }
+.demo .card { display: block; }
