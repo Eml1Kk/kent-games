@@ -1874,7 +1874,7 @@
   function renderBattleship() {
     const g = S.g, me = S.me, n = esc(oppName());
     const shipSet = new Set(g.myShips.flat().map(x => x.join(',')));
-    const editing = g.phase === 'setup' && !g.ready[me] && !!opp();
+    const editing = g.phase === 'setup' && !g.ready[me] && !!opp() && !isOver();
     if (prev.g && prev.g !== g && g.phase === 'setup' && prev.g.myShips && JSON.stringify(prev.g.myShips) !== JSON.stringify(g.myShips)) ui.bsPlaced = { t: Date.now(), cells: [...shipSet], all: true };
     const placedAgo = ui.bsPlaced ? Date.now() - ui.bsPlaced.t : 1e9;
     const placed = placedAgo < (ui.bsPlaced && ui.bsPlaced.all ? 900 : 420) ? new Set(ui.bsPlaced.cells) : null;
@@ -2573,7 +2573,7 @@
       ] },
     battleship: {
       fig: `<div class="fig-bs">
-        <div class="sea fb-sea">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const cls = (r === 1 && (c === 1 || c === 2)) ? 'sunk' : (r === 3 && c === 3) ? 'hit fb-hit' : [[0, 0], [0, 3], [2, 1], [2, 2], [2, 3], [1, 0], [1, 3], [0, 1], [0, 2], [4, 1]].some(([a, b]) => a === r && b === c) ? 'miss' : ''; return `<span class="w ${cls}" style="grid-area:${r + 1}/${c + 1}"></span>`; }).join('')}${shipEl([[1, 1], [1, 2]], 'wreck')}<i class="fb-aim" style="grid-area:4/4"></i></div>
+        <div class="sea fb-sea">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const cls = (r === 1 && (c === 1 || c === 2)) ? 'sunk' : (r === 3 && c === 3) ? 'hit fb-hit' : [[0, 0], [0, 3], [2, 1], [2, 2], [2, 3], [1, 0], [1, 3], [0, 1], [0, 2], [4, 1]].some(([a, b]) => a === r && b === c) ? 'miss' : ''; return `<span class="w ${cls}" style="grid-area:${r + 1}/${c + 1}"></span>`; }).join('')}${shipEl([[1, 1], [1, 2]], 'wreck')}<i class="fb-aim" style="grid-area:4/4"></i><i class="tap bs-t"></i></div>
         ${fleetHtml([4, 3, 3, 2, 2, 1, 1, 1, 1])}
       </div><small class="fig-cap">Затисни палець на морі — приціл; відпусти — постріл</small>`,
       rules: [
@@ -2585,7 +2585,7 @@
         'Режим «Арсенал» (обирається перед грою): кожному по разу бомба — квадрат 2×2, торпеда — йде рядком зліва до першого корабля, і радар — показує, скільки цілих палуб у квадраті 3×3. Радар забирає хід, бомба й торпеда — як звичайний постріл: влучив — стріляєш ще.',
       ] },
     chess: {
-      fig: `<div class="fig-board chess">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const L = [[0, 1], [0, 3], [1, 0], [1, 4], [3, 0], [3, 4], [4, 1], [4, 3]].some(([a, b]) => a === r && b === c); return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${L ? 'target' : ''}" style="--i:${i % 8}">${i === 12 ? `${pieceHtml('w', 'n')}` : ''}</span>`; }).join('')}</div><small class="fig-cap">Кінь ходить буквою «Г» і перестрибує фігури</small>`,
+      fig: `<div class="fig-board chess">${Array.from({ length: 25 }, (_, i) => { const r = Math.floor(i / 5), c = i % 5; const L = [[0, 1], [0, 3], [1, 0], [1, 4], [3, 0], [3, 4], [4, 1], [4, 3]].some(([a, b]) => a === r && b === c); return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${L ? 'target' : ''}" style="--i:${i % 8}">${i === 12 ? `${pieceHtml('w', 'n')}` : ''}</span>`; }).join('')}<i class="tap ch-t"></i></div><small class="fig-cap">Тапни фігуру — побачиш, куди можна. Кінь ходить буквою «Г»</small>`,
       rules: [
         'Мета — поставити мат: король суперника під ударом, і йому нікуди втекти.',
         'Король — на одну клітинку в будь-який бік. Ферзь — скільки завгодно по прямих і діагоналях. Тура — по прямих. Слон — по діагоналях.',
@@ -2594,7 +2594,7 @@
         'Тицяй фігуру, потім клітинку. Точки показують, куди можна піти.',
       ] },
     checkers: {
-      fig: `<div class="fig-board checkers ck4">${Array.from({ length: 16 }, (_, i) => { const r = Math.floor(i / 4), c = i % 4; return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${r === 1 && c === 2 ? 'fig-land' : ''}">${r === 3 && c === 0 ? '<span class="chk w fig-jump"></span>' : r === 2 && c === 1 ? '<span class="chk b fig-taken"></span>' : ''}</span>`; }).join('')}</div><small class="fig-cap">Перестрибуєш шашку суперника — вона знімається</small>`,
+      fig: `<div class="fig-board checkers ck4">${Array.from({ length: 16 }, (_, i) => { const r = Math.floor(i / 4), c = i % 4; return `<span class="sq ${(r + c) % 2 ? 'dark' : ''} ${r === 1 && c === 2 ? 'fig-land' : ''}">${r === 3 && c === 0 ? '<span class="chk w fig-jump"></span>' : r === 2 && c === 1 ? '<span class="chk b fig-taken"></span>' : ''}</span>`; }).join('')}<i class="tap ck-t"></i></div><small class="fig-cap">Перестрибуєш шашку суперника — вона знімається</small>`,
       rules: [
         'Шашки ходять навскіс уперед на одну клітинку, лише по темних полях.',
         'Бити обов’язково, і вперед, і назад: перестрибуєш шашку суперника на вільне поле за нею. Можна бити кілька поспіль.',
@@ -2602,14 +2602,14 @@
         'Програє той, у кого не лишилось шашок або ходів.',
       ] },
     connect4: {
-      fig: `<div class="c4 fig-c4"><div class="cols">${Array.from({ length: 5 }, (_, c) => `<span class="col">${Array.from({ length: 4 }, (_, r) => { const d = { '3,0': 'p0', '2,1': 'p0', '1,2': 'p0', '3,1': 'p1', '3,2': 'p1', '2,2': 'p1', '3,3': 'p1', '2,3': 'p0', '1,3': 'p1', '3,4': 'p0' }[r + ',' + c]; const w = ['3,0', '2,1', '1,2', '0,3'].includes(r + ',' + c); return `<span class="hole">${d ? `<span class="disc4 ${d} ${w ? 'win' : ''}"></span>` : r === 0 && c === 3 ? '<span class="disc4 p0 win fig-drop"></span>' : ''}</span>`; }).join('')}</span>`).join('')}</div></div>`,
+      fig: `<div class="c4 fig-c4"><div class="cols">${Array.from({ length: 5 }, (_, c) => `<span class="col">${Array.from({ length: 4 }, (_, r) => { const d = { '3,0': 'p0', '2,1': 'p0', '1,2': 'p0', '3,1': 'p1', '3,2': 'p1', '2,2': 'p1', '3,3': 'p1', '2,3': 'p0', '1,3': 'p1', '3,4': 'p0' }[r + ',' + c]; const w = ['3,0', '2,1', '1,2', '0,3'].includes(r + ',' + c); return `<span class="hole">${d ? `<span class="disc4 ${d} ${w ? 'win' : ''}"></span>` : r === 0 && c === 3 ? '<span class="disc4 p0 win fig-drop"></span>' : ''}</span>`; }).join('')}</span>`).join('')}</div><i class="tap c4-t"></i></div><small class="fig-cap">Тапни стовпчик — фішка впаде донизу. Збери 4 в ряд</small>`,
       rules: [
         'По черзі кидаєте фішки в стовпчики — вони падають на саме дно.',
         'Збери 4 свої фішки в ряд: по горизонталі, вертикалі або діагоналі.',
         'Якщо поле заповнилось, а четвірки нема — нічия.',
       ] },
     reversi: {
-      fig: `<div class="fig-rv"><span class="disc c0"></span><span class="disc c1 f1"></span><span class="disc c1 f2"></span><span class="rv-slot"><span class="disc c0 fig-place"></span></span></div><small class="fig-cap">Затиснув білі між своїми — вони стали твоїми</small>`,
+      fig: `<div class="fig-rv"><span class="disc c0"></span><span class="disc c1 f1"></span><span class="disc c1 f2"></span><span class="rv-slot"><span class="disc c0 fig-place"></span></span><i class="tap rv-t"></i></div><small class="fig-cap">Затиснув білі між своїми — вони стали твоїми</small>`,
       rules: [
         'Став фішку так, щоб між нею й іншою твоєю фішкою опинився ряд фішок суперника. Вони перевертаються на твій колір.',
         'Затискати можна по горизонталі, вертикалі й діагоналі, кілька напрямків одразу.',
@@ -2617,7 +2617,7 @@
         'Коли ходів нема в обох, рахуємо: у кого більше фішок, той виграв.',
       ] },
     dots: {
-      fig: `<div class="fig-dots"><svg viewBox="0 0 160 160"><rect class="bx p0 fbx" x="29" y="29" width="42" height="42" rx="9"/><g class="lns"><line x1="20" y1="20" x2="80" y2="20" class="ln p0"/><line x1="20" y1="20" x2="20" y2="80" class="ln p1"/><line x1="80" y1="20" x2="80" y2="80" class="ln p1"/><line x1="20" y1="80" x2="80" y2="80" class="ln p0 fl"/><line x1="80" y1="20" x2="140" y2="20" class="ln p1"/><line x1="80" y1="80" x2="80" y2="140" class="ln p0"/></g>${[20, 80, 140].flatMap(y => [20, 80, 140].map(x => `<circle class="dot" cx="${x}" cy="${y}" r="7"/>`)).join('')}</svg></div><small class="fig-cap">Четверта сторона — і квадрат твій</small>`,
+      fig: `<div class="fig-dots"><svg viewBox="0 0 160 160"><rect class="bx p0 fbx" x="29" y="29" width="42" height="42" rx="9"/><g class="lns"><line x1="20" y1="20" x2="80" y2="20" class="ln p0"/><line x1="20" y1="20" x2="20" y2="80" class="ln p1"/><line x1="80" y1="20" x2="80" y2="80" class="ln p1"/><line x1="20" y1="80" x2="80" y2="80" class="ln p0 fl"/><line x1="80" y1="20" x2="140" y2="20" class="ln p1"/><line x1="80" y1="80" x2="80" y2="140" class="ln p0"/></g>${[20, 80, 140].flatMap(y => [20, 80, 140].map(x => `<circle class="dot" cx="${x}" cy="${y}" r="7"/>`)).join('')}</svg><i class="tap dt-t"></i></div><small class="fig-cap">Четверта сторона — і квадрат твій</small>`,
       rules: [
         'По черзі проводите одну лінію між двома сусідніми крапками.',
         'Замкнув четверту сторону квадрата — він твій, і ти ходиш ще раз.',
@@ -2625,14 +2625,14 @@
         'Порада: не став третю сторону квадрата — суперник його забере.',
       ] },
     rps: {
-      fig: `<div class="fig-rps"><span class="e1">${ICON.rock}</span><span class="ar">б’є</span><span class="e2">${ICON.scissors}</span><span class="ar">б’ють</span><span class="e3">${ICON.paper}</span><span class="ar">б’є</span><span class="e1">${ICON.rock}</span></div>`,
+      fig: `<div class="fig-rps"><span class="e1">${ICON.rock}</span><span class="ar">б’є</span><span class="e2">${ICON.scissors}</span><span class="ar">б’ють</span><span class="e3">${ICON.paper}</span><span class="ar">б’є</span><span class="e1">${ICON.rock}</span></div><small class="fig-cap">Обидва обирають одночасно — побачите вибір разом. До трьох перемог</small>`,
       rules: [
         'Обидва потай обираєте: камінь, ножиці або папір.',
         'Камінь тупить ножиці, ножиці ріжуть папір, папір накриває камінь. Однакові — нічия в раунді.',
         'Граємо до трьох перемог у раундах.',
       ] },
     gomoku: {
-      fig: `<div class="fig-board gomoku gm5">${Array.from({ length: 36 }, (_, i) => { const r = Math.floor(i / 6), c = i % 6; const k = [[5, 0], [4, 1], [3, 2], [2, 3], [1, 4]].findIndex(([a, b]) => a === r && b === c); const o = [[4, 2], [3, 3], [2, 2]].some(([a, b]) => a === r && b === c); return `<span class="sq ${c === 0 ? 'e-l' : ''} ${c === 5 ? 'e-r' : ''} ${r === 0 ? 'e-t' : ''} ${r === 5 ? 'e-b' : ''}">${k >= 0 ? `<span class="stone s0 win fig-five" style="--i:${k}"></span>` : o ? '<span class="stone s1"></span>' : ''}</span>`; }).join('')}</div>`,
+      fig: `<div class="fig-board gomoku gm5">${Array.from({ length: 36 }, (_, i) => { const r = Math.floor(i / 6), c = i % 6; const k = [[5, 0], [4, 1], [3, 2], [2, 3], [1, 4]].findIndex(([a, b]) => a === r && b === c); const o = [[4, 2], [3, 3], [2, 2]].some(([a, b]) => a === r && b === c); return `<span class="sq ${c === 0 ? 'e-l' : ''} ${c === 5 ? 'e-r' : ''} ${r === 0 ? 'e-t' : ''} ${r === 5 ? 'e-b' : ''}">${k >= 0 ? `<span class="stone s0 win fig-five" style="--i:${k}"></span>` : o ? '<span class="stone s1"></span>' : ''}</span>`; }).join('')}<i class="tap gm-t"></i></div><small class="fig-cap">Тапни клітинку — з’явиться камінь, тапни ще раз — поставиш</small>`,
       rules: [
         'По черзі ставите камінці на поле 15×15.',
         'Перший, хто збере 5 своїх підряд — по горизонталі, вертикалі чи діагоналі, — виграв.',
@@ -2698,7 +2698,7 @@
         'Якщо хтось вийшов із гри, стіл стає на паузу, поки він не повернеться.',
       ] },
     ttt: {
-      fig: `<div class="ttt fig-ttt">${['X', 'O', '', '', 'X', 'O', '', '', 'X'].map(v => `<span class="cell ${v ? '' : 'empty'} ${v === 'X' ? 'win' : ''}">${v === 'X' ? X_SVG : v === 'O' ? O_SVG : ''}</span>`).join('')}<svg class="strike fig-strike" viewBox="0 0 300 300"><line x1="22" y1="22" x2="278" y2="278" pathLength="100"/></svg></div>`,
+      fig: `<div class="ttt fig-ttt">${['X', 'O', '', '', 'X', 'O', '', '', 'X'].map(v => `<span class="cell ${v ? '' : 'empty'} ${v === 'X' ? 'win' : ''}">${v === 'X' ? X_SVG : v === 'O' ? O_SVG : ''}</span>`).join('')}<svg class="strike fig-strike" viewBox="0 0 300 300"><line x1="22" y1="22" x2="278" y2="278" pathLength="100"/></svg><i class="tap tt-t"></i></div><small class="fig-cap">Тапни клітинку. Три в ряд — перемога</small>`,
       rules: [
         'Поле 3×3. По черзі ставите хрестик і нолик.',
         'Три свої в ряд — по горизонталі, вертикалі чи діагоналі — і ти виграв.',
