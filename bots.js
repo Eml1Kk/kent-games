@@ -336,12 +336,45 @@ function durak(s, seat) {
   return { type: 'defend', card, target: i };
 }
 
+// ---------- Нарди ----------
+// Перебираємо всі послідовності на ці кубики й беремо ту, що дає найкращу позицію
+function nardyEval(st, seat, G) {
+  const opp = 1 - seat, c = st.c[seat];
+  let v = st.off[seat] * 40, pts = 0;
+  for (let p = 0; p < 24; p++) {
+    if (!c[p]) continue;
+    v += c[p] * p;
+    if (p > 0) {
+      pts++;
+      const q = G.ownOf(opp, G.absOf(seat, p));
+      for (let k = 0; k < q; k++) if (st.c[opp][k]) { v += 3; break; } // лунка заважає суперникові
+    }
+  }
+  return v + pts * 1.5 - (st.turns[seat] > 2 ? c[0] * 2 : 0);
+}
+function nardy(s, seat, G, noise = 0) {
+  const first = G.legalMoves(s, seat);
+  if (!first.length) return null;
+  const memo = new Map();
+  const best = st => {
+    const key = st.c[seat].join(',') + '|' + st.off[seat] + '|' + st.left.join('') + '|' + st.head;
+    if (memo.has(key)) return memo.get(key);
+    const ms = st.left.length ? G.legalMoves(st, seat) : [];
+    const v = ms.length ? Math.max(...ms.map(m => best(m.next))) : nardyEval(st, seat, G) + Math.random() * noise;
+    memo.set(key, v);
+    return v;
+  };
+  let top = -Infinity, choice = first[0];
+  for (const m of first) { const v = best(m.next); if (v > top) { top = v; choice = m; } }
+  return { type: 'move', from: choice.from, die: choice.die };
+}
+
 // ---------- Вибір ходу ----------
 // Складність: easy — часто ходить навмання і думає неглибоко; normal — іноді помиляється; hard — на повну
 const LEVEL = {
-  easy: { blunder: 0.55, c4: 2, rv: 1, ck: 1, chessMs: 120, gmNoise: 4000 },
-  normal: { blunder: 0.15, c4: 4, rv: 3, ck: 3, chessMs: 450, gmNoise: 300 },
-  hard: { blunder: 0, c4: 6, rv: 4, ck: 5, chessMs: 1400, gmNoise: 1 },
+  easy: { blunder: 0.55, c4: 2, rv: 1, ck: 1, chessMs: 120, gmNoise: 4000, nrNoise: 60 },
+  normal: { blunder: 0.15, c4: 4, rv: 3, ck: 3, chessMs: 450, gmNoise: 300, nrNoise: 12 },
+  hard: { blunder: 0, c4: 6, rv: 4, ck: 5, chessMs: 1400, gmNoise: 1, nrNoise: 0 },
 };
 function decide(game, s, seat, G, level = 'normal') {
   const L = LEVEL[level] || LEVEL.normal;
@@ -363,6 +396,7 @@ function decide(game, s, seat, G, level = 'normal') {
     case 'dots': return dots(s, seat);
     case 'battleship': return battleship(s, seat);
     case 'durak': return durak(s, seat);
+    case 'nardy': return nardy(s, seat, G, L.nrNoise);
   }
   return null;
 }
@@ -396,6 +430,7 @@ function randomMove(game, s, seat, G) {
       for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if (!s.shots[seat][r][c]) out.push({ type: 'fire', r, c });
       return out.length ? pick(out) : null;
     }
+    case 'nardy': { const ms = G.legalMoves(s, seat); if (!ms.length) return null; const m = pick(ms); return { type: 'move', from: m.from, die: m.die }; }
     case 'durak': return null; // у дураку «навмання» легко зробити недозволений хід — лишаємо звичайну логіку
   }
   return null;

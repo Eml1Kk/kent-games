@@ -67,10 +67,16 @@
   const K = '#0F0828', CR = '#FFF1D6';
   const A = (body, vb = '0 0 80 80') => `<svg class="art" viewBox="${vb}" fill="none" stroke="${K}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${body}</svg>`;
   const GAMES = {
-    durak: { name: 'Дурак', desc: 'Підкидний на двох, 36 карт', color: 'var(--tomato)', wide: true,
+    durak: { name: 'Дурак', desc: 'Підкидний або переводний', color: 'var(--tomato)', wide: true,
       art: A(`<g transform="rotate(-16 50 70)"><rect x="22" y="14" width="44" height="62" rx="7" fill="${CR}"/><text x="30" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">Т</text></g>
         <g transform="rotate(2 70 70)"><rect x="48" y="10" width="44" height="62" rx="7" fill="${CR}"/><path d="M70 50c-8-6-12-10-8-15 3-3 7-1 8 2 1-3 5-5 8-2 4 5 0 9-8 15z" fill="#FF5B4F"/></g>
         <g transform="rotate(18 90 70)"><rect x="76" y="14" width="44" height="62" rx="7" fill="${CR}"/><text x="84" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">К</text><path d="M98 44l-7 10h14z" fill="${K}"/></g>`, '0 0 140 110') },
+    nardy: { name: 'Нарди', desc: 'Довгі: 15 шашок, без биття', color: 'var(--sun)', wide: true,
+      art: A(`<rect x="10" y="12" width="120" height="86" rx="8" fill="#C98A4B"/><path d="M66 12v86" stroke-width="4"/>
+        <path d="M14 14l7 32 7-32M30 14l7 32 7-32M46 14l7 32 7-32M74 96l7-32 7 32M90 96l7-32 7 32M106 96l7-32 7 32" fill="#7A3E1D" stroke-width="2"/>
+        <circle cx="21" cy="22" r="6" fill="${CR}"/><circle cx="21" cy="34" r="6" fill="${CR}"/><circle cx="113" cy="88" r="6" fill="${K}" stroke="${CR}"/><circle cx="113" cy="76" r="6" fill="${K}" stroke="${CR}"/>
+        <g transform="rotate(-12 86 40)"><rect x="76" y="28" width="22" height="22" rx="5" fill="${CR}"/><circle cx="82" cy="34" r="2" fill="${K}" stroke="none"/><circle cx="92" cy="44" r="2" fill="${K}" stroke="none"/><circle cx="87" cy="39" r="2" fill="${K}" stroke="none"/></g>
+        <g transform="rotate(14 46 70)"><rect x="36" y="58" width="22" height="22" rx="5" fill="${CR}"/><circle cx="42" cy="64" r="2" fill="${K}" stroke="none"/><circle cx="52" cy="74" r="2" fill="${K}" stroke="none"/><circle cx="52" cy="64" r="2" fill="${K}" stroke="none"/><circle cx="42" cy="74" r="2" fill="${K}" stroke="none"/></g>`, '0 0 140 110') },
     battleship: { name: 'Морський бій', desc: 'Влучив — стріляєш ще', color: 'var(--sky)',
       art: A(`<path d="M12 46h56l-8 14H22z" fill="${CR}"/><path d="M26 46V34h20v12M34 34v-8h8" fill="${CR}"/><path d="M50 30l12 6-12 6" fill="#FF5B4F"/><path d="M8 68c6-4 10-4 16 0s10 4 16 0 10-4 16 0 10 4 16 0"/>`) },
     chess: { name: 'Шахи', desc: 'Повні правила', color: 'var(--lilac)',
@@ -361,6 +367,7 @@
       case 'gomoku': return seat === g.first ? 'var(--tomato)' : 'var(--sky)';
       case 'reversi': return seat === g.black ? '#0F0828' : 'var(--cream)';
       case 'dots': return seat === 0 ? 'var(--tomato)' : 'var(--sky)';
+      case 'nardy': return seat === 0 ? 'var(--cream)' : '#0F0828';
       default: return null;
     }
   }
@@ -389,7 +396,7 @@
   function renderGame() {
     $app.className = '';
     const game = S.room.game;
-    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku };
+    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, nardy: renderNardy };
     const st = status();
     const sameRoom = lastRoomId === S.room.id;
     const fresh = sameRoom && !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
@@ -422,6 +429,7 @@
       if (game === 'durak') animateDurak(before.cards, fresh);
       if ((game === 'chess' || game === 'checkers') && fresh) animatePieces(before.pieces);
       if (game === 'battleship' && fresh) bsShotFx();
+      if (game === 'nardy' && fresh) nardyFx();
       if (game === 'rps' && fresh) rpsReveal();
     }
     if (ui.endedNow) setTimeout(endFx, Math.max(0, holdLeft) + 150);
@@ -473,7 +481,7 @@
 
   // Скільки тримати результат прихованим — до кінця фінальної анімації кожної гри (мс).
   // Здача й нічия за згодою — без анімації, показуємо одразу.
-  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900 };
+  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, nardy: 700 };
   function holdFor(game) {
     const g = S.g, pg = prev.g;
     if (ui.endedNow) return S.room.end && (S.room.end.by === 'resign' || S.room.end.by === 'agreed') ? 0 : END_HOLD[game] || 800;
@@ -746,6 +754,11 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
+      case 'nardy': {
+        const dice = g.dice ? (g.dice[0] === g.dice[1] ? `дубль ${g.dice[0]}` : `${g.dice[0]} і ${g.dice[1]}`) : '';
+        if (mine) return { title: `Твій хід: ${dice}`, mine: true, hint: ui.ndSel !== null && ui.ndSel !== undefined ? 'Тапни підсвічену лунку — шашка піде туди.' : 'Тапни свою шашку, яка світиться.' };
+        return { ...T, hint: `У ${n} на кубиках ${dice}. Вивів: ти ${g.off[S.me]}, ${n} ${g.off[1 - S.me]}` };
+      }
       case 'gomoku': return { ...T, hint: myTurn() ? (gSelValid() ? 'Тапни ще раз або «Поставити». Веди пальцем — підправиш.' : 'Тапни клітинку — покажу, куди ляже камінь.') : 'Збери п’ять підряд у будь-який бік.' };
       case 'rps': {
         if (!g.mine) return { title: g.oppPicked ? `${n} уже обрав` : 'Обирай!', mine: true, hint: `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}, граємо до ${g.to}` };
@@ -797,6 +810,7 @@
     else if (game === 'dots') why = `Квадратів: ${g.score[S.me]} у тебе, ${g.score[1 - S.me]} у ${n}.`;
     else if (game === 'rps') why = `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'battleship') why = w === S.me ? 'Весь флот суперника на дні.' : 'Твій флот на дні.';
+    else if (game === 'nardy') { const o = S.g.off[1 - w]; why = (w === S.me ? 'Ти першим вивів усі 15 шашок.' : 'Суперник першим вивів усі 15 шашок.') + (o ? '' : ' Марс: у програвшого жодної виведеної.'); }
     else if (game === 'durak' && w === 'draw') why = 'Обидва скинули карти одночасно.';
     const mine = r.rematch[S.me], theirs = r.rematch[1 - S.me];
     const ser = r.series || {}, champ = ser.champion !== null && ser.champion !== undefined;
@@ -1195,6 +1209,89 @@
       html += `<button class="sq ${hints.has(k) ? 'hint' : ''} ${last ? 'last' : ''}" data-act="rv" data-r="${r}" data-c="${c}" aria-label="${k}">${v === null ? '' : `<span class="disc c${v} ${flipped.has(k) ? 'flip' : ''} ${last && isNew && prev.g ? 'placed' : ''}"${fl || (last && isNew ? ` style="${optStyle('r' + k)}"` : '')}></span>`}</button>`;
     }
     return `<div class="tray reversi"><div class="board">${html}</div></div>`;
+  }
+
+  // ---------- Нарди ----------
+  // Кожен бачить дошку «від себе»: голова вгорі праворуч, далі шашки йдуть верхнім рядом ліворуч,
+  // нижнім праворуч — у дім (нижній правий кут), а звідти в лоток збоку.
+  const ndAbs = (seat, p) => (seat === 0 ? p : (p + 12) % 24);
+  const ndOwn = (seat, abs) => (seat === 0 ? abs : (abs + 12) % 24);
+  const ndCol = p => { const i = p < 12 ? 11 - p : p - 12; return i < 6 ? i + 1 : i + 2; }; // колонка сітки (між половинами — бар)
+  const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
+  const dieHtml = (v, cls = '') => `<span class="die ${cls}" aria-label="${v}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[v].includes(i + 1) ? 'on' : ''}"></i>`).join('')}</span>`;
+  function renderNardy() {
+    const g = S.g, me = S.me, op = 1 - me, mine = myTurn() && !isOver();
+    if (!mine) ui.ndSel = null;
+    const from = new Set(mine ? g.moves.map(m => m.from) : []);
+    const sel = ui.ndSel ?? null;
+    const dest = new Set(sel !== null ? g.moves.filter(m => m.from === sel).map(m => m.to) : []);
+    const last = g.last, lastFresh = prev.g && prev.g !== g && fresh(prev.g.last, last);
+    const chk = (seat, n, top, extra = '') => {
+      const vis = Math.min(n, 5);
+      return Array.from({ length: vis }, (_, i) => `<span class="ck s${seat} ${i === vis - 1 ? 'tip ' + extra : ''}">${i === vis - 1 && n > 5 ? `<b>${n}</b>` : ''}</span>`).join('');
+    };
+    let pts = '';
+    for (let p = 0; p < 24; p++) {
+      const abs = ndAbs(me, p), nMe = g.c[me][p], nOp = g.c[op][ndOwn(op, abs)];
+      const top = p < 12, seat = nMe ? me : nOp ? op : -1, n = nMe || nOp;
+      const landed = lastFresh && last && last.to < 24 && ndAbs(last.seat, last.to) === abs;
+      const cls = ['pt', top ? 'top' : 'bot', (p < 12 ? 11 - p : p - 12) % 2 ? 'b' : 'a', from.has(p) ? 'can' : '', sel === p ? 'sel' : '', dest.has(p) ? 'dest' : '', p >= 18 ? 'home' : ''].join(' ');
+      pts += `<button class="${cls}" data-act="nd" data-p="${p}" data-abs="${abs}" style="grid-column:${ndCol(p)};grid-row:${top ? 1 : 3}" aria-label="Лунка ${p + 1}${n ? `: ${n} ${seat === me ? 'твоїх' : 'чужих'}` : ''}"><span class="stack">${n ? chk(seat, n, top, landed ? 'landed' : '') : ''}</span></button>`;
+    }
+    const offMe = g.off[me], offOp = g.off[op];
+    const tray = (n, seat, isMe) => `<div class="tray-off ${isMe ? 'me' : 'op'} ${isMe && dest.has(24) ? 'dest' : ''}" ${isMe ? 'data-act="nd-off"' : ''} style="grid-column:14;grid-row:${isMe ? 3 : 1}" aria-label="Виведено: ${n}">${Array.from({ length: n }, () => `<i class="s${seat}"></i>`).join('')}<b>${n || ''}</b></div>`;
+    // кубики: використані — бліді
+    let dice = '';
+    if (g.dice) {
+      const left = [...g.left], all = g.dice[0] === g.dice[1] ? [g.dice[0], g.dice[0], g.dice[0], g.dice[0]] : g.dice;
+      const rolled = prev.g && prev.g !== g && fresh(prev.g.dice, g.dice) || (prev.g && prev.g.turn !== g.turn);
+      dice = all.map(v => { const k = left.indexOf(v); const used = k < 0; if (!used) left.splice(k, 1); return dieHtml(v, `${used ? 'used' : ''} ${rolled ? 'roll' : ''} ${g.turn === me ? 'mine' : 'theirs'}`); }).join('');
+    }
+    return `<div class="nardy-wrap"><div class="nboard">${pts}
+      <div class="nbar" style="grid-column:7;grid-row:1/4"></div>
+      <div class="nmid" style="grid-column:1/14;grid-row:2"><div class="dice">${dice}</div></div>
+      ${tray(offOp, op, false)}${tray(offMe, me, true)}
+    </div></div>`;
+  }
+  // після рендера: шашка «пролітає» з лунки, звідки пішла
+  function nardyFx() {
+    const g = S.g, l = g.last;
+    if (!l || !prev.g || !fresh(prev.g.last, l)) return;
+    const pass = g.pass && (!prev.g.pass || fresh(prev.g.pass, g.pass));
+    if (pass) toast(g.pass.seat === S.me ? 'Тобі нема куди ходити — пропуск' : `${oppName()}: нема ходів, пропуск`);
+    const fromEl = $app.querySelector(`.nboard .pt[data-abs="${ndAbs(l.seat, l.from)}"]`);
+    const toEl = l.to >= 24 ? $app.querySelector(`.nboard .tray-off.${l.seat === S.me ? 'me' : 'op'}`) : $app.querySelector(`.nboard .pt[data-abs="${ndAbs(l.seat, l.to)}"] .ck.tip`);
+    if (!fromEl || !toEl) return;
+    const a = fromEl.getBoundingClientRect(), b = toEl.getBoundingClientRect();
+    const sx = a.left + a.width / 2, sy = fromEl.classList.contains('top') ? a.top + 20 : a.bottom - 20;
+    const tx = b.left + b.width / 2, ty = b.top + b.height / 2;
+    const piece = l.to >= 24 ? null : toEl;
+    if (piece) piece.animate([{ transform: `translate(${sx - tx}px, ${sy - ty}px) scale(1.15)`, zIndex: 5 }, { transform: `translate(${(sx - tx) / 2}px, ${(sy - ty) / 2 - 26}px) scale(1.25)`, offset: 0.5 }, { transform: 'none' }], { duration: 380, easing: 'cubic-bezier(.3,.7,.3,1)' });
+    else toEl.animate([{ transform: 'scale(1.25)', filter: 'brightness(1.6)' }, { transform: 'none', filter: 'none' }], { duration: 400 });
+    haptic('impactOccurred', l.to >= 24 ? 'medium' : 'light');
+  }
+  function nardyTap(p) {
+    const g = S.g;
+    if (!myTurn() || isOver()) return;
+    const sel = ui.ndSel ?? null;
+    if (sel !== null && p !== 'off') {
+      const m = g.moves.find(x => x.from === sel && x.to === p);
+      if (m) { ui.ndSel = null; return mv({ type: 'move', from: sel, die: m.die }); }
+    }
+    if (p === 'off') {
+      if (sel === null) return;
+      const ms = g.moves.filter(x => x.from === sel && x.to >= 24).sort((a, b) => a.die - b.die);
+      if (ms.length) { ui.ndSel = null; return mv({ type: 'move', from: sel, die: ms[0].die }, 'medium'); }
+      return;
+    }
+    const can = g.moves.filter(x => x.from === p);
+    if (!can.length) {
+      if (g.c[S.me][p]) toast(p === 0 && g.head >= 1 ? 'З голови — лише одна шашка за хід' : 'Цією шашкою зараз не сходиш');
+      ui.ndSel = null; render(); return;
+    }
+    ui.ndSel = sel === p ? null : p;
+    haptic('selectionChanged');
+    render();
   }
 
   // ---------- П'ять у ряд ----------
@@ -2213,6 +2310,18 @@
         'Перший, хто збере 5 своїх підряд — по горизонталі, вертикалі чи діагоналі, — виграв.',
         'Стеж за відкритими трійками й четвірками суперника: їх треба закривати одразу.',
       ] },
+    nardy: {
+      fig: `<div class="fig-nardy">${dieHtml(6)}${dieHtml(3)}</div>`,
+      rules: [
+        'Довгі нарди. У кожного 15 шашок, усі стартують із «голови» — у тебе вгорі праворуч, у суперника навпроти.',
+        'Кидаєте два кубики (кидаються самі). Шашка йде на стільки лунок, скільки випало: спершу верхнім рядом ліворуч, потім нижнім праворуч — у свій дім.',
+        'Дубль — граєш чотири ходи. Можна ходити однією шашкою кілька разів.',
+        'Бити не можна: на лунку, де стоїть чужа шашка, ставати не можна. Своїх можна ставити скільки завгодно.',
+        'З голови за хід знімається лише одна шашка. Виняток — перший хід із дублем 6, 4 чи 3: можна дві.',
+        'Не можна будувати паркан із 6 лунок підряд, якщо попереду нього немає жодної шашки суперника.',
+        'Коли всі 15 у домі (нижній правий кут), виводиш їх у лоток праворуч. Хто перший вивів усі — виграв.',
+        'Керування: тапни шашку, що світиться, потім підсвічену лунку або лоток.',
+      ] },
     ttt: {
       fig: `<div class="ttt fig-ttt">${['X', 'O', '', '', 'X', 'O', '', '', 'X'].map(v => `<span class="cell ${v ? '' : 'empty'} ${v === 'X' ? 'win' : ''}">${v === 'X' ? X_SVG : v === 'O' ? O_SVG : ''}</span>`).join('')}<svg class="strike fig-strike" viewBox="0 0 300 300"><line x1="22" y1="22" x2="278" y2="278" pathLength="100"/></svg></div>`,
       rules: [
@@ -2372,6 +2481,8 @@
       case 'gm-go': gPlace(); break;
       case 'dot': if (myTurn()) { instant(d, el); mv({ k: d.k, r: +d.r, c: +d.c }); } break;
       case 'rps': if (!S.g.mine && !isOver()) { instant(d, el); mv({ pick: d.p }, 'medium'); } break;
+      case 'nd': nardyTap(+d.p); break;
+      case 'nd-off': nardyTap('off'); break;
       case 'wpn': { if (!myTurn()) break; ui.bsW = d.w === 'shot' || ui.bsW === d.w ? null : d.w; haptic('selectionChanged'); render(); break; }
       case 'fire': if (myTurn() && Date.now() - suppressClick > 400) fire(+d.r, +d.c); break;
       case 'bs': mv({ type: d.type }); break;
