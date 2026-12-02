@@ -357,6 +357,41 @@ function bulls(s, seat, G, level) {
   return { type: 'guess', code: pick(cand.length ? cand : fresh) };
 }
 
+// ---------- Куточки ----------
+// Оцінка: сума відстаней шашок до чужого кута (дальні важать більше — щоб ніхто не відставав)
+function cornersCost(b, seat) {
+  // шашка вже в чужому куті — 0; інша — відстань до найближчої вільної клітинки кута (дальні важать більше)
+  const tgt = []; for (let r = 0; r < 3; r++) for (let c = 0; c < 3; c++) tgt.push(seat === 0 ? [r, 7 - c] : [7 - r, c]);
+  const inT = (r, c) => tgt.some(([a, b2]) => a === r && b2 === c);
+  const free = tgt.filter(([r, c]) => b[r][c] !== seat);
+  let sum = 0;
+  for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) if (b[r][c] === seat && !inT(r, c)) {
+    let d = 99; for (const [tr, tc] of free) d = Math.min(d, Math.abs(tr - r) + Math.abs(tc - c));
+    sum += Math.pow(d + 1, 1.35);
+  }
+  return sum;
+}
+function corners(s, seat, G, level) {
+  const ms = G.allMoves(s, seat), opts = [];
+  for (const k in ms) for (const t of ms[k]) opts.push([k.split(',').map(Number), t.split(',').map(Number)]);
+  if (!opts.length) return null;
+  const noise = { easy: 6, normal: 1.5, hard: 0.2 }[level] || 1.5;
+  const look = level !== 'easy';
+  let best = Infinity, choice = opts[0];
+  for (const [f, t] of opts) {
+    const b = s.b.map(r => r.slice()); b[f[0]][f[1]] = null; b[t[0]][t[1]] = seat;
+    let v = cornersCost(b, seat);
+    if (look) { // подивитись свій наступний хід
+      const st = { ...s, b }; const m2 = G.allMoves(st, seat); let b2 = v;
+      for (const k in m2) for (const tt of m2[k]) { const [fr, fc] = k.split(',').map(Number), [tr, tc] = tt.split(',').map(Number); const bb = b.map(r => r.slice()); bb[fr][fc] = null; bb[tr][tc] = seat; b2 = Math.min(b2, cornersCost(bb, seat)); }
+      v = v * 0.5 + b2 * 0.5;
+    }
+    v += Math.random() * noise;
+    if (v < best) { best = v; choice = [f, t]; }
+  }
+  return { from: choice[0], to: choice[1] };
+}
+
 // ---------- Вибір ходу ----------
 // Складність: easy — часто ходить навмання і думає неглибоко; normal — іноді помиляється; hard — на повну
 const LEVEL = {
@@ -386,6 +421,7 @@ function decide(game, s, seat, G, level = 'normal') {
     case 'durak': return durak(s, seat);
     case 'twentyone': return twentyOne(s, seat, G, level);
     case 'bulls': return bulls(s, seat, G, level);
+    case 'corners': return corners(s, seat, G, level);
   }
   return null;
 }

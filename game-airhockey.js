@@ -129,8 +129,11 @@ function tick(s, dt, bots = []) {
     if (s.until <= 0) { s.phase = 'play'; const dir = s.serveTo === 0 ? 1 : -1; s.puck.vy = 0.25 * dir; s.puck.vx = (Math.random() - 0.5) * 0.2; }
     return null;
   }
+  // підкроки: за один крок ні біта, ні шайба не зсуваються більше ніж на 0.02 — інакше швидка біта «перестрибує» шайбу
+  let move = Math.hypot(s.puck.vx, s.puck.vy) * dt;
+  for (const seat of [0, 1]) { const m = s.mallets[seat], t = s.target[seat]; move = Math.max(move, Math.min(Math.hypot(t.x - m.x, t.y - m.y), MAX_MALLET * dt)); }
+  const n = Math.max(2, Math.min(30, Math.ceil(move / 0.02)));
   let r = null;
-  const n = 3; // підкроки — щоб швидка шайба не проскакувала крізь биту
   for (let i = 0; i < n && !r; i++) r = step(s, dt / n);
   return r;
 }

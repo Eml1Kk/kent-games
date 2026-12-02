@@ -71,23 +71,24 @@
       art: A(`<g transform="rotate(-16 50 70)"><rect x="22" y="14" width="44" height="62" rx="7" fill="${CR}"/><text x="30" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">Т</text></g>
         <g transform="rotate(2 70 70)"><rect x="48" y="10" width="44" height="62" rx="7" fill="${CR}"/><path d="M70 50c-8-6-12-10-8-15 3-3 7-1 8 2 1-3 5-5 8-2 4 5 0 9-8 15z" fill="#FF5B4F"/></g>
         <g transform="rotate(18 90 70)"><rect x="76" y="14" width="44" height="62" rx="7" fill="${CR}"/><text x="84" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">К</text><path d="M98 44l-7 10h14z" fill="${K}"/></g>`, '0 0 140 110') },
-    twentyone: { name: '21', desc: 'Очко: добирай, але не перебери', color: 'var(--mint)',
-      art: A(`<g transform="rotate(-12 34 44)"><rect x="14" y="16" width="36" height="50" rx="6" fill="${CR}"/><text x="20" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">Т</text></g><g transform="rotate(10 52 44)"><rect x="34" y="14" width="36" height="50" rx="6" fill="${CR}"/><text x="40" y="32" font-family="Unbounded" font-weight="800" font-size="13" fill="#FF5B4F" stroke="none">10</text><path d="M52 50c-5-4-8-7-5-10 2-2 4-1 5 1 1-2 3-3 5-1 3 3 0 6-5 10z" fill="#FF5B4F"/></g>`) },
-    bulls: { name: 'Бики і корови', short: 'Бики', desc: 'Вгадай чотири цифри кента', color: 'var(--sun)',
-      art: A(`<rect x="10" y="22" width="14" height="20" rx="4" fill="${CR}"/><rect x="27" y="22" width="14" height="20" rx="4" fill="${CR}"/><rect x="44" y="22" width="14" height="20" rx="4" fill="#FFC83D"/><rect x="61" y="22" width="14" height="20" rx="4" fill="${CR}"/><text x="13" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">4</text><text x="30" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">7</text><text x="47" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">1</text><text x="64" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">9</text><circle cx="28" cy="58" r="9" fill="#FFC83D"/><text x="24" y="62" font-family="Unbounded" font-weight="800" font-size="10" fill="${K}" stroke="none">2</text><circle cx="52" cy="58" r="9" fill="#B69CFF"/><text x="48" y="62" font-family="Unbounded" font-weight="800" font-size="10" fill="${K}" stroke="none">1</text>`) },
-    reaction: { name: 'Реакція', desc: 'Хто швидше тисне на зелене', color: 'var(--tomato)',
-      art: A(`<circle cx="40" cy="42" r="26" fill="#34D9A6"/><circle cx="40" cy="42" r="15" fill="${CR}"/><path d="M40 30v12l8 5" stroke-width="4"/><path d="M14 16l8 8M66 16l-8 8M40 6v8" stroke-width="4"/>`) },
-    tug: { name: 'Канат', desc: 'Тапай швидше — тягни на себе', color: 'var(--lilac)',
-      art: A(`<path d="M6 44c10-4 18 4 28 0s18-4 28 0 12 2 12 2" stroke-width="5"/><path d="M6 44c10-4 18 4 28 0s18-4 28 0 12 2 12 2" stroke="#FFC83D" stroke-width="2" stroke-dasharray="4 5"/><circle cx="40" cy="43" r="7" fill="#FF5B4F"/><path d="M40 20v46" stroke-width="2" stroke-dasharray="3 4" opacity=".6"/>`) },
-    airhockey: { name: 'Аерохокей', desc: 'Наживо, до 7 голів', color: 'var(--sky)', wide: true,
-      art: A(`<rect x="14" y="10" width="112" height="90" rx="16" fill="#E9F4FF"/><path d="M14 55h112" stroke-width="2.5" stroke="#4FA3FF"/><circle cx="70" cy="55" r="14" stroke="#4FA3FF" stroke-width="2.5"/><path d="M52 10h36M52 100h36" stroke-width="6"/>
-        <circle cx="46" cy="78" r="13" fill="#FFC83D"/><circle cx="46" cy="78" r="5" fill="#FFF1D6"/><circle cx="96" cy="30" r="13" fill="#B69CFF"/><circle cx="96" cy="30" r="5" fill="#FFF1D6"/><circle cx="72" cy="62" r="7" fill="${K}"/><path d="M58 70l-8 6M60 66l-10 3" stroke-width="2" opacity=".5"/>`, '0 0 140 110') },
     battleship: { name: 'Морський бій', desc: 'Влучив — стріляєш ще', color: 'var(--sky)',
       art: A(`<path d="M12 46h56l-8 14H22z" fill="${CR}"/><path d="M26 46V34h20v12M34 34v-8h8" fill="${CR}"/><path d="M50 30l12 6-12 6" fill="#FF5B4F"/><path d="M8 68c6-4 10-4 16 0s10 4 16 0 10-4 16 0 10 4 16 0"/>`) },
     chess: { name: 'Шахи', desc: 'Повні правила', color: 'var(--lilac)',
       art: A(`<g transform="translate(-3 -5) scale(2.1)" stroke-width="1.45"><path d="M13 31l1.2-7.6-3.6-3c-1.2-1-1.3-3.1-.1-4.3l5.8-6.4 1.6-5 3.6 3.9c5.4 1.1 8.7 5.6 8.4 12.6L29 31z" fill="${CR}"/><rect x="9.5" y="30.6" width="21" height="5" rx="2.5" fill="${CR}"/><circle cx="17.6" cy="13.4" r="1.5" fill="${K}" stroke="none"/></g>`) },
+    twentyone: { name: '21', desc: 'Очко: добирай, але не перебери', color: 'var(--mint)',
+      art: A(`<g transform="rotate(-12 34 44)"><rect x="14" y="16" width="36" height="50" rx="6" fill="${CR}"/><text x="20" y="34" font-family="Unbounded" font-weight="800" font-size="13" fill="${K}" stroke="none">Т</text></g><g transform="rotate(10 52 44)"><rect x="34" y="14" width="36" height="50" rx="6" fill="${CR}"/><text x="40" y="32" font-family="Unbounded" font-weight="800" font-size="13" fill="#FF5B4F" stroke="none">10</text><path d="M52 50c-5-4-8-7-5-10 2-2 4-1 5 1 1-2 3-3 5-1 3 3 0 6-5 10z" fill="#FF5B4F"/></g>`) },
     checkers: { name: 'Шашки', desc: 'Бити обов’язково', color: 'var(--sun)',
       art: A(`<ellipse cx="34" cy="52" rx="20" ry="9" fill="#FF5B4F"/><path d="M14 52v6c0 5 9 9 20 9s20-4 20-9v-6" fill="#FF5B4F"/><ellipse cx="48" cy="32" rx="20" ry="9" fill="${CR}"/><path d="M28 32v6c0 5 9 9 20 9s20-4 20-9v-6" fill="${CR}"/>`) },
+    reaction: { name: 'Реакція', desc: 'Хто швидше тисне на зелене', color: 'var(--tomato)',
+      art: A(`<circle cx="40" cy="42" r="26" fill="#34D9A6"/><circle cx="40" cy="42" r="15" fill="${CR}"/><path d="M40 30v12l8 5" stroke-width="4"/><path d="M14 16l8 8M66 16l-8 8M40 6v8" stroke-width="4"/>`) },
+    tug: { name: 'Канат', desc: 'Тапай швидше — тягни на себе', color: 'var(--lilac)',
+      art: A(`<path d="M6 44c10-4 18 4 28 0s18-4 28 0 12 2 12 2" stroke-width="5"/><path d="M6 44c10-4 18 4 28 0s18-4 28 0 12 2 12 2" stroke="#FFC83D" stroke-width="2" stroke-dasharray="4 5"/><circle cx="40" cy="43" r="7" fill="#FF5B4F"/><path d="M40 20v46" stroke-width="2" stroke-dasharray="3 4" opacity=".6"/>`) },
+    corners: { name: 'Куточки', desc: 'Переведи шашки в чужий кут', color: 'var(--sky)',
+      art: A(`<rect x="10" y="10" width="60" height="60" rx="8" fill="${CR}"/><path d="M10 50h20v20M70 30H50V10" stroke-width="3" opacity=".5"/><circle cx="17" cy="56" r="5" fill="#FF5B4F"/><circle cx="17" cy="65" r="5" fill="#FF5B4F"/><circle cx="26" cy="65" r="5" fill="#FF5B4F"/><circle cx="63" cy="15" r="5" fill="#4FA3FF"/><circle cx="54" cy="15" r="5" fill="#4FA3FF"/><circle cx="63" cy="24" r="5" fill="#4FA3FF"/><path d="M28 54q10-14 20-4" stroke-width="2.5" stroke-dasharray="3 4"/>`) },
+    stop10: { name: 'Стоп на 10', desc: 'Зупини секундомір наосліп', color: 'var(--gum)',
+      art: A(`<circle cx="40" cy="44" r="26" fill="${CR}"/><path d="M34 12h12M40 12v6M62 22l4-4" stroke-width="4"/><text x="23" y="51" font-family="Unbounded" font-weight="800" font-size="18" fill="${K}" stroke="none">10</text>`) },
+    bulls: { name: 'Бики і корови', short: 'Бики', desc: 'Вгадай чотири цифри кента', color: 'var(--sun)',
+      art: A(`<rect x="10" y="22" width="14" height="20" rx="4" fill="${CR}"/><rect x="27" y="22" width="14" height="20" rx="4" fill="${CR}"/><rect x="44" y="22" width="14" height="20" rx="4" fill="#FFC83D"/><rect x="61" y="22" width="14" height="20" rx="4" fill="${CR}"/><text x="13" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">4</text><text x="30" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">7</text><text x="47" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">1</text><text x="64" y="37" font-family="Unbounded" font-weight="800" font-size="12" fill="${K}" stroke="none">9</text><circle cx="28" cy="58" r="9" fill="#FFC83D"/><text x="24" y="62" font-family="Unbounded" font-weight="800" font-size="10" fill="${K}" stroke="none">2</text><circle cx="52" cy="58" r="9" fill="#B69CFF"/><text x="48" y="62" font-family="Unbounded" font-weight="800" font-size="10" fill="${K}" stroke="none">1</text>`) },
     connect4: { name: '4 в ряд', desc: 'Кидай фішки згори', color: 'var(--mint)',
       art: A(`<rect x="10" y="14" width="60" height="54" rx="8" fill="#4FA3FF"/><circle cx="26" cy="30" r="7" fill="#22124F"/><circle cx="40" cy="30" r="7" fill="#22124F"/><circle cx="54" cy="30" r="7" fill="#FFC83D"/><circle cx="26" cy="50" r="7" fill="#FF5B4F"/><circle cx="40" cy="50" r="7" fill="#FFC83D"/><circle cx="54" cy="50" r="7" fill="#FF5B4F"/>`) },
     reversi: { name: 'Реверсі', desc: 'Затисни й переверни', color: 'var(--gum)',
@@ -98,8 +99,11 @@
       art: '' },
     gomoku: { name: 'П’ять у ряд', desc: 'Поле 15×15', color: 'var(--lilac)',
       art: A(`<path d="M12 20h56M12 34h56M12 48h56M12 62h56M20 12v56M34 12v56M48 12v56M62 12v56" stroke-width="2" opacity=".5"/><circle cx="20" cy="62" r="6" fill="#FF5B4F"/><circle cx="34" cy="48" r="6" fill="#FF5B4F"/><circle cx="48" cy="34" r="6" fill="#FF5B4F"/><circle cx="62" cy="20" r="6" fill="#FF5B4F"/><circle cx="48" cy="62" r="6" fill="#4FA3FF"/>`) },
-    ttt: { name: 'Хрестики-нолики', desc: 'Три в ряд, на розминку', color: 'var(--mint)', wide: true,
-      art: A(`<path d="M50 14v82M90 14v82M14 42h112M14 72h112" stroke-width="5"/><path d="M22 20l16 16M38 20L22 36M100 50l16 16M116 50l-16 16" stroke="#FF5B4F" stroke-width="7"/><circle cx="70" cy="57" r="10" stroke="#4FA3FF" stroke-width="7"/><circle cx="30" cy="86" r="9" stroke="#4FA3FF" stroke-width="7"/>`, '0 0 140 110') },
+    ttt: { name: 'Хрестики-нолики', desc: 'Три в ряд, на розминку', color: 'var(--mint)',
+      art: A(`<path d='M30 10v60M50 10v60M10 30h60M10 50h60' stroke-width='4'/><path d='M14 14l12 12M26 14L14 26M54 54l12 12M66 54L54 66' stroke='#FF5B4F' stroke-width='5'/><circle cx='40' cy='40' r='7' stroke='#4FA3FF' stroke-width='5'/><circle cx='60' cy='20' r='7' stroke='#4FA3FF' stroke-width='5'/>`) },
+    airhockey: { name: 'Аерохокей', desc: 'Наживо, до 7 голів', color: 'var(--sky)', wide: true,
+      art: A(`<rect x="14" y="10" width="112" height="90" rx="16" fill="#E9F4FF"/><path d="M14 55h112" stroke-width="2.5" stroke="#4FA3FF"/><circle cx="70" cy="55" r="14" stroke="#4FA3FF" stroke-width="2.5"/><path d="M52 10h36M52 100h36" stroke-width="6"/>
+        <circle cx="46" cy="78" r="13" fill="#FFC83D"/><circle cx="46" cy="78" r="5" fill="#FFF1D6"/><circle cx="96" cy="30" r="13" fill="#B69CFF"/><circle cx="96" cy="30" r="5" fill="#FFF1D6"/><circle cx="72" cy="62" r="7" fill="${K}"/><path d="M58 70l-8 6M60 66l-10 3" stroke-width="2" opacity=".5"/>`, '0 0 140 110') },
   };
 
   // ---------- Стан ----------
@@ -149,6 +153,7 @@
       setUrl(m.room.id);
       renderSoon();
     }
+    else if (m.t === 'pong') { const r = performance.now() - m.c; if (r > 0 && r < 3000) AH.rtt = AH.rtt ? AH.rtt * 0.7 + r * 0.3 : r; }
     else if (m.t === 'ah') { if (S.room && S.room.game === 'tug') tugFrame(m.f); else ahFrame(m.f); }
     else if (m.t === 'error') { toast(m.text); haptic('notificationOccurred', 'error'); if (S.screen === 'home') { $app.classList.remove('leaving'); $app.querySelector('.picked')?.classList.remove('picked'); } else render(); }
     else if (m.t === 'gone') { toast('Такої кімнати вже нема. Створи нову.'); ui.exiting = false; goHome(true); }
@@ -374,6 +379,7 @@
       case 'gomoku': return seat === g.first ? 'var(--tomato)' : 'var(--sky)';
       case 'reversi': return seat === g.black ? '#0F0828' : 'var(--cream)';
       case 'dots': return seat === 0 ? 'var(--tomato)' : 'var(--sky)';
+      case 'corners': return seat === 0 ? 'var(--tomato)' : 'var(--sky)';
       default: return null;
     }
   }
@@ -402,7 +408,7 @@
   function renderGame() {
     $app.className = '';
     const game = S.room.game;
-    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, airhockey: renderAirHockey, twentyone: renderBJ, bulls: renderBulls, reaction: renderReaction, tug: renderTug };
+    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, airhockey: renderAirHockey, twentyone: renderBJ, bulls: renderBulls, reaction: renderReaction, tug: renderTug, corners: renderCorners, stop10: renderStop10 };
     const st = status();
     const sameRoom = lastRoomId === S.room.id;
     const fresh = sameRoom && !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
@@ -435,6 +441,7 @@
       if (game === 'durak') animateDurak(before.cards, fresh);
       if ((game === 'chess' || game === 'checkers') && fresh) animatePieces(before.pieces);
       if (game === 'battleship' && fresh) bsShotFx();
+      if (game === 'corners' && fresh) cornersFx();
       if (game === 'rps' && fresh) rpsReveal();
     }
     if (ui.endedNow) setTimeout(endFx, Math.max(0, holdLeft) + 150);
@@ -486,7 +493,7 @@
 
   // Скільки тримати результат прихованим — до кінця фінальної анімації кожної гри (мс).
   // Здача й нічия за згодою — без анімації, показуємо одразу.
-  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, airhockey: 700, twentyone: 900, bulls: 900, reaction: 600, tug: 600 };
+  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, airhockey: 700, twentyone: 900, bulls: 900, reaction: 600, tug: 600, corners: 900, stop10: 700 };
   function holdFor(game) {
     const g = S.g, pg = prev.g;
     if (ui.endedNow) return S.room.end && (S.room.end.by === 'resign' || S.room.end.by === 'agreed') ? 0 : END_HOLD[game] || 800;
@@ -759,6 +766,16 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
+      case 'corners': {
+        const left = 30 - g.count[S.me];
+        if (mine) return { title: 'Твій хід', mine: true, hint: ui.sel ? 'Тапни підсвічену клітинку.' : left > 0 && left <= 8 ? `Виведи шашки з дому: лишилось ${left} ходів.` : 'Тапни шашку. Стрибати можна через будь-яку.' };
+        return { ...T, hint: 'Веди шашки в протилежний кут.' };
+      }
+      case 'stop10': {
+        const o = opp(), away = o && !o.bot && !o.online;
+        if (away) return { title: 'Пауза', hint: `${n} вийшов — чекаємо.` };
+        return { title: `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}`, mine: true, hint: `До ${g.to}. Цифри зникнуть через 3 секунди — рахуй сам.` };
+      }
       case 'reaction': {
         const o = opp(), away = o && !o.bot && !o.online;
         if (away) return { title: 'Пауза', hint: `${n} вийшов — чекаємо.` };
@@ -844,7 +861,8 @@
     else if (game === 'dots') why = `Квадратів: ${g.score[S.me]} у тебе, ${g.score[1 - S.me]} у ${n}.`;
     else if (game === 'rps') why = `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'battleship') why = w === S.me ? 'Весь флот суперника на дні.' : 'Твій флот на дні.';
-    else if (game === 'reaction' || game === 'tug') why = `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
+    else if (game === 'corners') why = g.stall ? 'Хтось засидівся вдома після 30 ходів.' : w === 'draw' ? 'Обидва зайняли чужі кути за однакову кількість ходів.' : `Усі шашки в чужому куті за ${g.count[w]} ходів.`;
+    else if (game === 'reaction' || game === 'tug' || game === 'stop10') why = `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'twentyone') why = `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'bulls') why = g.oppSecret ? `Число ${n}: ${g.oppSecret}. У тебе ${g.mine.length} ${g.mine.length === 1 ? 'спроба' : g.mine.length < 5 ? 'спроби' : 'спроб'}.` : '';
     else if (game === 'durak' && w === 'draw') why = 'Обидва скинули карти одночасно.';
@@ -1247,6 +1265,83 @@
     return `<div class="tray reversi"><div class="board">${html}</div></div>`;
   }
 
+  // ---------- Куточки ----------
+  function renderCorners() {
+    const g = S.g, me = S.me, N = 8, flip = me === 1;
+    const mineTurn = myTurn() && !isOver();
+    if (!mineTurn) ui.sel = null;
+    if (ui.sel && !g.moves[ui.sel]) ui.sel = null;
+    const targets = new Set(ui.sel ? g.moves[ui.sel] : []);
+    const inHome = (seat, r, c) => seat === 0 ? r >= 5 && c <= 2 : r <= 2 && c >= 5;
+    const last = g.last, isNew = prev.g && prev.g !== g && fresh_(prev.g.last, last);
+    const pathSet = new Set(last ? last.path.map(p => p.join(',')) : []);
+    let html = '';
+    for (let dr = 0; dr < N; dr++) for (let dc = 0; dc < N; dc++) {
+      const r = flip ? N - 1 - dr : dr, c = flip ? N - 1 - dc : dc, k = r + ',' + c, v = g.b[r][c];
+      const zone = inHome(1 - me, r, c) ? 'goal' : inHome(me, r, c) ? 'home' : '';
+      const end = last && last.path[last.path.length - 1].join(',') === k;
+      const cls = ['sq', (r + c) % 2 ? 'dark' : '', zone, ui.sel === k ? 'sel' : '', targets.has(k) ? 'target' : '', mineTurn && g.moves[k] ? 'can' : '', last && pathSet.has(k) && !end ? 'trail' : ''].join(' ');
+      html += `<button class="${cls}" data-act="cn" data-k="${k}" aria-label="${k}">${v !== null ? `<span class="cn-pc s${v} ${end && isNew ? 'arrive' : ''}" data-cn="${k}"></span>` : ''}</button>`;
+    }
+    return `<div class="tray corners"><div class="board">${html}</div></div>`;
+  }
+  // шашка проходить свій шлях клітинка за клітинкою
+  function cornersFx() {
+    const g = S.g, l = g.last;
+    if (!l || !prev.g || !fresh_(prev.g.last, l)) return;
+    const end = l.path[l.path.length - 1].join(','), pc = $app.querySelector(`[data-cn="${end}"]`);
+    if (!pc) return;
+    const cellOf = k => $app.querySelector(`.corners [data-k="${k}"]`)?.getBoundingClientRect();
+    const e = cellOf(end); if (!e) return;
+    const frames = l.path.map(p => { const b = cellOf(p.join(',')); return { transform: `translate(${b.left - e.left}px, ${b.top - e.top}px)${p === l.path[0] || p === l.path[l.path.length - 1] ? '' : ' scale(1.18)'}` }; });
+    pc.animate(frames, { duration: Math.min(900, 200 + 170 * (l.path.length - 1)), easing: 'cubic-bezier(.45,.05,.35,1)' });
+    haptic('impactOccurred', 'light');
+  }
+
+  // ---------- Стоп на 10 ----------
+  const ST = { key: null, t0: 0, mine: null, raf: 0 };
+  function renderStop10() {
+    const g = S.g, n = esc(oppName()), lr = g.lastRound;
+    const key = S.room.id + ':' + g.run;
+    if (g.phase === 'run' && ST.key !== key) { ST.key = key; ST.t0 = performance.now(); ST.mine = null; }
+    if (g.phase !== 'run') ST.mine = null;
+    const pips = s => Array.from({ length: g.to }, (_, i) => `<i class="${i < g.wins[s] ? 'on' : ''}"></i>`).join('');
+    const fmt = v => v === null ? '—' : (v / 1000).toFixed(2).replace('.', ',') + ' с';
+    let big = '', small = '';
+    if (g.phase === 'ready') { big = 'Приготуйся'; small = 'Секундомір зараз стартує'; }
+    else if (g.phase === 'run') { big = ST.mine !== null ? fmt(ST.mine) : '0,00'; small = ST.mine !== null ? (g.ms[1 - S.me] !== null ? `${n} теж зупинив` : `Чекаємо ${n}`) : 'Тисни, коли буде рівно 10'; }
+    else if (lr) {
+      const d = s => lr.ms[s] === null ? 'не зупинив' : `${fmt(lr.ms[s])} (${lr.ms[s] >= 10000 ? '+' : '−'}${(Math.abs(lr.ms[s] - 10000) / 1000).toFixed(2).replace('.', ',')})`;
+      big = lr.w === 'draw' ? 'Нічия' : lr.w === S.me ? 'Твій раунд!' : `Раунд у ${n}`;
+      small = `Ти: ${d(S.me)}<br>${n}: ${d(1 - S.me)}`;
+    }
+    if (!ST.raf) ST.raf = requestAnimationFrame(stopTick);
+    return `<div class="rx">
+      <div class="dp-head"><span class="dp-w me">${pips(S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w op">${pips(1 - S.me)}</span></div>
+      <button class="rx-pad st-pad ph-${g.phase} ${g.phase === 'run' && ST.mine !== null ? 'tapped' : ''} ${lr && g.phase === 'pause' ? (lr.w === S.me ? 'won' : lr.w === 'draw' ? '' : 'lost') : ''}" data-st="1"><b class="st-time">${big}</b><span>${small}</span></button>
+    </div>`;
+  }
+  function stopTick() {
+    ST.raf = 0;
+    if (!S.room || S.room.game !== 'stop10' || !S.g) return;
+    const el = $app.querySelector('.st-time');
+    if (el && S.g.phase === 'run' && ST.mine === null) {
+      const t = performance.now() - ST.t0;
+      el.textContent = t < 3000 ? (t / 1000).toFixed(2).replace('.', ',') : '?,??';
+      el.classList.toggle('hidden', t >= 3000);
+    }
+    ST.raf = requestAnimationFrame(stopTick);
+  }
+  $app.addEventListener('pointerdown', e => {
+    if (!e.target.closest('.st-pad') || !S.room || S.room.game !== 'stop10' || isOver()) return;
+    e.preventDefault();
+    if (S.g.phase !== 'run' || ST.mine !== null) return;
+    ST.mine = Math.round(performance.now() - ST.t0);
+    send({ t: 'move', a: { type: 'stop', ms: ST.mine } });
+    haptic('impactOccurred', 'medium');
+    const pad = $app.querySelector('.st-pad'); if (pad) { pad.classList.add('tapped'); pad.querySelector('.st-time').textContent = '…'; pad.querySelector('span').textContent = 'Зупинив! Чекаємо результат'; }
+  });
+
   // ---------- Реакція ----------
   // Час міряє сам телефон: від миті, коли намалював зелене, до дотику. Тому мережа не заважає.
   const RX = { goKey: null, goT: 0, tapped: null };
@@ -1266,7 +1361,7 @@
       small = `Ти: ${fmt(S.me)}. ${n}: ${fmt(1 - S.me)}`;
     }
     return `<div class="rx">
-      <div class="dp-head"><span class="dp-w op">${pips(1 - S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w me">${pips(S.me)}</span></div>
+      <div class="dp-head"><span class="dp-w me">${pips(S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w op">${pips(1 - S.me)}</span></div>
       <button class="rx-pad ph-${g.phase} ${g.phase === 'go' && RX.tapped !== null ? 'tapped' : ''} ${lr && g.phase === 'pause' ? (lr.w === S.me ? 'won' : lr.w === 'draw' ? '' : 'lost') : ''}" data-rx="1" aria-label="${big}"><b>${big}</b><span>${small}</span></button>
     </div>`;
   }
@@ -1303,11 +1398,11 @@
     const pips = s => Array.from({ length: g.to }, (_, i) => `<i class="${i < g.wins[s] ? 'on' : ''}"></i>`).join('');
     const note = g.phase === 'pause' && lr ? (lr.w === S.me ? 'Перетягнув!' : `${n} перетягнув`) : g.phase === 'count' ? 'Приготуйся…' : '';
     return `<div class="tug">
-      <div class="dp-head"><span class="dp-w op">${pips(1 - S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w me">${pips(S.me)}</span></div>
+      <div class="dp-head"><span class="dp-w me">${pips(S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w op">${pips(1 - S.me)}</span></div>
       <div class="tug-field" style="--p:${p}">
-        <span class="tug-side op">${n}</span>
-        <div class="tug-rope" style="--p:${p}"><i class="tug-line op"></i><i class="tug-line mid"></i><i class="tug-line me"></i><span class="tug-knot" style="--p:${p}"></span></div>
         <span class="tug-side me">Ти</span>
+        <div class="tug-rope" style="--p:${p}"><i class="tug-line me"></i><i class="tug-line mid"></i><i class="tug-line op"></i><span class="tug-knot" style="--p:${p}"></span></div>
+        <span class="tug-side op">${n}</span>
         <b class="tug-count">${g.phase === 'count' ? 3 : ''}</b>
       </div>
       <p class="tug-note">${note}</p>
@@ -1334,15 +1429,16 @@
     // минулий раунд — відкриті карти обох
     let reveal = '';
     if (lr && lr.round === g.round - 1 || (isOver() && lr)) {
-      const side = s => `<div class="bj-rv ${lr.w === s ? 'won' : ''}"><span>${s === S.me ? 'Ти' : n}: ${lr.golden[s] ? 'золоте' : lr.totals[s]}${!lr.golden[s] && lr.totals[s] > 21 ? ' ✕' : ''}</span><div class="bj-mini">${lr.hands[s].map(c => cardHtml(c, 'mini', 'tabindex="-1"')).join('')}</div></div>`;
-      reveal = `<div class="bj-reveal ${dealt ? 'pop' : ''}"><b>Раунд ${lr.round}</b>${side(1 - S.me)}${side(S.me)}</div>`;
+      const side = s => `<div class="bj-rv ${lr.w === s ? 'won' : ''}"><span>${s === S.me ? 'Ти' : n}: ${lr.golden[s] ? 'золоте очко' : lr.totals[s]}${!lr.golden[s] && lr.totals[s] > 21 ? ' — перебір' : ''}</span><div class="bj-mini">${lr.hands[s].map(c => cardHtml(c, 'mini', 'tabindex="-1"')).join('')}</div></div>`;
+      const both = !lr.golden[0] && !lr.golden[1] && lr.totals[0] > 21 && lr.totals[1] > 21;
+      reveal = `<div class="bj-reveal ${dealt ? 'pop' : ''}"><b>Раунд ${lr.round}: ${both ? 'обидва перебрали — нічия' : lr.w === 'draw' ? 'порівну — нічия' : lr.w === S.me ? 'твій' : 'у ' + n}</b>${side(1 - S.me)}${side(S.me)}</div>`;
     }
     const pips = s => Array.from({ length: g.to }, (_, i) => `<i class="${i < g.wins[s] ? 'on' : ''}"></i>`).join('');
     return `<div class="felt bj">
-      <div class="dp-head"><span class="dp-w op">${pips(1 - S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w me">${pips(S.me)}</span></div>
+      <div class="dp-head"><span class="dp-w me">${pips(S.me)}</span><b>Раунд ${g.round}</b><span class="dp-w op">${pips(1 - S.me)}</span></div>
       <div class="bj-row op"><div class="bj-cards">${theirs}</div><span class="bj-tag">${g.oppDone ? 'зупинився' : g.turn === 1 - S.me ? 'бере…' : ''}</span></div>
       ${reveal}
-      <div class="bj-row me"><div class="bj-cards">${mine}</div><span class="bj-total ${g.total > 21 ? 'bust' : g.total === 21 || g.golden ? 'hit21' : ''}">${g.golden ? 'Т+Т' : g.total}</span></div>
+      <div class="bj-row me ${g.total > 21 ? 'busted' : ''} ${newCard && g.last.seat === S.me && g.total > 21 ? 'bust-now' : ''}"><div class="bj-cards">${mine}</div>${g.total > 21 ? '<span class="bj-stamp bust">Перебір!</span>' : g.golden ? '<span class="bj-stamp gold">Золоте очко!</span>' : g.total === 21 ? '<span class="bj-stamp gold">21!</span>' : ''}<span class="bj-total ${g.total > 21 ? 'bust' : g.total === 21 || g.golden ? 'hit21' : ''}">${g.golden ? 'Т+Т' : g.total}</span></div>
     </div>`;
   }
 
@@ -1386,7 +1482,9 @@
   // ---------- Аерохокей ----------
   // Сервер шле кадри ~30 разів/с; малюємо з невеликою затримкою і плавно між двома кадрами.
   // Свою биту малюємо одразу під пальцем — так немає відчуття «гуми».
-  const AH = { frames: [], target: null, lastSend: 0, raf: 0, flash: 0, flashBy: -1, hitT: 0 };
+  const AH = { frames: [], target: null, lastSend: 0, raf: 0, flash: 0, flashBy: -1, hitT: 0, rtt: 0 };
+  // пінг раз на 2 с, поки йде гра наживо: шайбу малюємо там, де вона буде, коли наш рух дійде до сервера
+  setInterval(() => { if (S.room && S.g && S.g.realtime && !isOver() && wsReady) send({ t: 'ping', c: performance.now() }); }, 2000);
   function ahFrame(fr) {
     if (!S.room || S.room.game !== 'airhockey') return;
     AH.frames.push({ t: performance.now(), f: fr });
@@ -1420,7 +1518,18 @@
     for (let i = 0; i < fs_.length - 1; i++) if (fs_[i + 1].t >= now) { a = fs_[i]; b = fs_[i + 1]; break; } else { a = fs_[i]; b = fs_[i + 1]; }
     const k = Math.max(0, Math.min(1.25, (now - a.t) / Math.max(1, b.t - a.t)));
     const L = (u, v) => u + (v - u) * k;
-    return { p: [L(a.f.p[0], b.f.p[0]), L(a.f.p[1], b.f.p[1])], m: [0, 1].map(i => [L(a.f.m[i][0], b.f.m[i][0]), L(a.f.m[i][1], b.f.m[i][1])]), ph: b.f.ph, u: b.f.u };
+    // шайба: від останнього кадру — вперед на його вік і пів пінгу (з відскоком від бортів)
+    const lf = fs_[fs_.length - 1], g = S.g;
+    let pp = [L(a.f.p[0], b.f.p[0]), L(a.f.p[1], b.f.p[1])];
+    if (lf.f.ph === 'play' && g && g.W) {
+      const age = Math.min(0.25, (performance.now() - lf.t) / 1000 + (AH.rtt || 80) / 2000);
+      let x = lf.f.p[0] + lf.f.p[2] * age, y = lf.f.p[1] + lf.f.p[3] * age;
+      if (x < g.PR) x = 2 * g.PR - x; if (x > g.W - g.PR) x = 2 * (g.W - g.PR) - x;
+      const mouth = Math.abs(x - g.W / 2) < g.GOAL;
+      if (!mouth) { if (y < g.PR) y = 2 * g.PR - y; if (y > g.H - g.PR) y = 2 * (g.H - g.PR) - y; }
+      pp = [x, y];
+    }
+    return { p: pp, m: [0, 1].map(i => [L(a.f.m[i][0], b.f.m[i][0]), L(a.f.m[i][1], b.f.m[i][1])]), ph: b.f.ph, u: b.f.u };
   }
   function ahDraw() {
     AH.raf = 0;
@@ -2503,6 +2612,23 @@
         'Перший, хто збере 5 своїх підряд — по горизонталі, вертикалі чи діагоналі, — виграв.',
         'Стеж за відкритими трійками й четвірками суперника: їх треба закривати одразу.',
       ] },
+    corners: {
+      fig: `<div class="fig-ah"><span class="bj-fig">↗ ↗ ↗</span></div>`,
+      rules: [
+        'У кожного 9 шашок у своєму куті. Треба перевести всі в протилежний кут — туди, де стоять шашки суперника.',
+        'Хід: на сусідню клітинку вгору, вниз, вліво чи вправо. Або стрибок через будь-яку шашку на вільну клітинку за нею — стрибків за хід може бути кілька.',
+        'Бити не можна, шашки тільки переставляються.',
+        'Хто першим заповнив чужий кут — виграв. Якщо це зробив той, хто починав, у другого ще один хід — встигне теж, тоді нічия.',
+        'Після 30-го ходу ніхто не має лишатися вдома: хто засидівся — програв.',
+      ] },
+    stop10: {
+      fig: `<div class="fig-ah"><span class="bj-fig">10,00</span></div>`,
+      rules: [
+        'Після старту йде секундомір. Через 3 секунди цифри зникають.',
+        'Натисни, коли, на твою думку, мине рівно 10 секунд.',
+        'Хто ближче до 10,00 — бере раунд. Гра до 3 виграних раундів.',
+        'Час рахує твій телефон, тож інтернет не заважає.',
+      ] },
     reaction: {
       fig: `<div class="fig-ah"><span class="rx-fig"></span><span class="rx-fig go"></span></div>`,
       rules: [
@@ -2704,6 +2830,14 @@
       case 'gm-go': gPlace(); break;
       case 'dot': if (myTurn()) { instant(d, el); mv({ k: d.k, r: +d.r, c: +d.c }); } break;
       case 'rps': if (!S.g.mine && !isOver()) { instant(d, el); mv({ pick: d.p }, 'medium'); } break;
+      case 'cn': {
+        if (!myTurn() || isOver()) break;
+        const k = d.k, g = S.g;
+        if (ui.sel && g.moves[ui.sel] && g.moves[ui.sel].includes(k)) { const from = ui.sel.split(',').map(Number), to = k.split(',').map(Number); ui.sel = null; mv({ from, to }); break; }
+        if (g.moves[k]) { ui.sel = ui.sel === k ? null : k; haptic('selectionChanged'); render(); }
+        else if (ui.sel) { ui.sel = null; render(); }
+        break;
+      }
       case 'bj': if (myTurn()) mv({ type: d.type }, d.type === 'hit' ? 'light' : 'medium'); break;
       case 'bc-key': case 'bc-del': case 'bc-ok': case 'bc-rand': bullsKey(d); break;
       case 'wpn': { if (!myTurn()) break; ui.bsW = d.w === 'shot' || ui.bsW === d.w ? null : d.w; haptic('selectionChanged'); render(); break; }

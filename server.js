@@ -23,6 +23,8 @@ const GAMES = {
   bulls: require('./game-bulls'),
   reaction: require('./game-reaction'),
   tug: require('./game-tug'),
+  corners: require('./game-corners'),
+  stop10: require('./game-stop10'),
 };
 
 const PORT = process.env.PORT || 3000;
@@ -151,7 +153,7 @@ function broadcast(room) {
 // Якщо від гравця чекають ходу (чи він потрібен за столом), а його нема онлайн — через 25 с бот пише в Telegram.
 // Одне нагадування на одну відсутність: лічильник скидається, щойно гравець знову зайшов.
 let tgBot = null;
-const GAME_NAMES = { airhockey: 'Аерохокей', twentyone: '21', bulls: 'Бики і корови', reaction: 'Реакція', tug: 'Канат', durak: 'Дурак', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
+const GAME_NAMES = { airhockey: 'Аерохокей', twentyone: '21', bulls: 'Бики і корови', reaction: 'Реакція', tug: 'Канат', corners: 'Куточки', stop10: 'Стоп на 10', durak: 'Дурак', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
 const NUDGE_MS = +process.env.NUDGE_MS || 25000;
 // для локальної перевірки без Telegram: NUDGE_LOG=1 — нагадування пишуться в консоль, і для гостей теж
 const NUDGE_LOG = process.env.NUDGE_LOG === '1';
@@ -240,6 +242,7 @@ function handle(ws, msg) {
     ws.send(JSON.stringify({ t: 'hello', name: ws.name }));
     return;
   }
+  if (msg.t === 'ping') return ws.send(JSON.stringify({ t: 'pong', c: msg.c })); // для оцінки затримки в іграх наживо
   if (!ws.pid) return err(ws, 'Спершу підключись');
 
   if (msg.t === 'create') {
