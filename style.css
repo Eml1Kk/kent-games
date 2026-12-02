@@ -904,3 +904,28 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tray-off.dest { background: #34D9A6; box-shadow: 0 0 0 3px var(--sun); cursor: pointer; animation: ndDest .8s ease-in-out infinite alternate; }
 .fig-nardy { display: flex; gap: 12px; justify-content: center; padding: 10px 0; }
 @media (prefers-reduced-motion: reduce) { .die.roll, .nboard .pt.can .ck.tip, .nboard .pt.dest::before, .tray-off.dest { animation: none; } }
+
+/* ---------- Покер на кістках ---------- */
+.dp { padding: 14px 12px 16px; border-radius: 26px; background: #1E7A5B; background-image: radial-gradient(rgba(255, 255, 255, .07) 1px, transparent 1.2px); background-size: 8px 8px; border: 3px solid var(--ink); box-shadow: 0 6px 0 var(--ink), inset 0 0 0 6px rgba(15, 8, 40, .18); }
+.dp-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+.dp-head b { font: 800 15px/1 var(--display); color: var(--cream); }
+.dp-w { display: flex; gap: 5px; }
+.dp-w i { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--ink); background: rgba(15, 8, 40, .35); }
+.dp-w.me i.on { background: var(--sun); } .dp-w.op i.on { background: var(--lilac); }
+.dp-lbl { margin: 12px 2px 6px; font-size: 13px; font-weight: 600; color: rgba(255, 241, 214, .8); }
+.dp-row { padding: 10px 8px 8px; border-radius: 18px; background: rgba(15, 8, 40, .22); transition: background .25s, box-shadow .25s; }
+.dp-row.active { background: rgba(15, 8, 40, .32); box-shadow: 0 0 0 3px var(--sun); }
+.dp-row.op.active { box-shadow: 0 0 0 3px var(--lilac); }
+.dp-row.won { box-shadow: 0 0 0 3px #34D9A6; }
+.dp-dice { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; justify-items: center; }
+.dp-die { position: relative; display: grid; justify-items: center; padding: 0; border: 0; background: none; touch-action: manipulation; }
+.dp-die em { font-style: normal; font-size: 10.5px; font-weight: 700; color: var(--sun); margin-top: 6px; opacity: 0; transform: translateY(-4px); transition: opacity .15s, transform .15s; }
+.dp-die.held em { opacity: 1; transform: none; }
+.dp .die { width: 40px; height: 40px; }
+.dp .die.big { width: min(56px, 15vw); height: min(56px, 15vw); padding: 6px; border-radius: 11px; }
+.dp .die.big i { margin: 2px; }
+.dp .die.held { transform: translateY(-6px); box-shadow: 0 0 0 3px var(--sun), 0 7px 0 var(--ink); transition: transform .18s var(--pop), box-shadow .18s; }
+.dp .die.past { opacity: .75; }
+.dp .die.blank { background: rgba(255, 241, 214, .14); border-style: dashed; border-color: rgba(255, 241, 214, .4); box-shadow: none; }
+.dp-name { min-height: 20px; margin-top: 6px; text-align: center; font: 700 14px/1.3 var(--display); color: var(--cream); }
+.dp-row.op .die { background: #CFC2E8; }

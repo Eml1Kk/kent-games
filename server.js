@@ -19,6 +19,7 @@ const GAMES = {
   rps: require('./game-rps'),
   gomoku: require('./game-gomoku'),
   nardy: require('./game-nardy'),
+  dice: require('./game-dice'),
 };
 
 const PORT = process.env.PORT || 3000;

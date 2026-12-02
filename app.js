@@ -77,6 +77,8 @@
         <circle cx="21" cy="22" r="6" fill="${CR}"/><circle cx="21" cy="34" r="6" fill="${CR}"/><circle cx="113" cy="88" r="6" fill="${K}" stroke="${CR}"/><circle cx="113" cy="76" r="6" fill="${K}" stroke="${CR}"/>
         <g transform="rotate(-12 86 40)"><rect x="76" y="28" width="22" height="22" rx="5" fill="${CR}"/><circle cx="82" cy="34" r="2" fill="${K}" stroke="none"/><circle cx="92" cy="44" r="2" fill="${K}" stroke="none"/><circle cx="87" cy="39" r="2" fill="${K}" stroke="none"/></g>
         <g transform="rotate(14 46 70)"><rect x="36" y="58" width="22" height="22" rx="5" fill="${CR}"/><circle cx="42" cy="64" r="2" fill="${K}" stroke="none"/><circle cx="52" cy="74" r="2" fill="${K}" stroke="none"/><circle cx="52" cy="64" r="2" fill="${K}" stroke="none"/><circle cx="42" cy="74" r="2" fill="${K}" stroke="none"/></g>`, '0 0 140 110') },
+    dice: { name: 'Покер на кістках', short: 'Кістки', desc: 'Три кидки, старша комбінація', color: 'var(--gum)', wide: true,
+      art: A(`${[[14, 40, -10], [40, 30, 6], [66, 42, -4], [92, 30, 12], [116, 44, -14]].map(([x, y, r], i) => `<g transform="rotate(${r} ${x + 11} ${y + 11})"><rect x="${x}" y="${y}" width="22" height="22" rx="5" fill="${i === 4 ? '#FFC83D' : CR}"/>${(i < 3 ? [[x + 6, y + 6], [x + 16, y + 16], [x + 11, y + 11]] : [[x + 6, y + 6], [x + 16, y + 16], [x + 6, y + 16], [x + 16, y + 6]]).map(([a, b]) => `<circle cx="${a}" cy="${b}" r="2" fill="${K}" stroke="none"/>`).join('')}</g>`).join('')}<path d="M20 86h100" stroke-width="3" opacity=".35"/>`, '0 0 140 110') },
     battleship: { name: 'Морський бій', desc: 'Влучив — стріляєш ще', color: 'var(--sky)',
       art: A(`<path d="M12 46h56l-8 14H22z" fill="${CR}"/><path d="M26 46V34h20v12M34 34v-8h8" fill="${CR}"/><path d="M50 30l12 6-12 6" fill="#FF5B4F"/><path d="M8 68c6-4 10-4 16 0s10 4 16 0 10-4 16 0 10 4 16 0"/>`) },
     chess: { name: 'Шахи', desc: 'Повні правила', color: 'var(--lilac)',
@@ -161,6 +163,7 @@
   const isOver = () => S.g && S.g.winner !== null && S.g.winner !== undefined;
   const myTurn = () => S.g && !isOver() && S.g.turn === S.me && !!opp() && opp().online !== undefined;
   const fresh = (a, b) => JSON.stringify(a) !== JSON.stringify(b);
+  const fresh_ = fresh;
 
   let toastT;
   function toast(t) {
@@ -333,7 +336,7 @@
   function topBar() {
     return `<div class="top">
       <button class="back" data-act="home">${BACK}Меню</button>
-      <span class="top-r"><button class="helpbtn snd ${sfx.on ? '' : 'off'}" data-act="sound" aria-label="Звук" aria-pressed="${sfx.on}">${ICON.sound}</button><button class="helpbtn" data-act="help" data-game="${S.room.game}" aria-label="Як грати">?</button><span class="gamechip">${esc(GAMES[S.room.game].name)}</span></span>
+      <span class="top-r"><button class="helpbtn snd ${sfx.on ? '' : 'off'}" data-act="sound" aria-label="Звук" aria-pressed="${sfx.on}">${ICON.sound}</button><button class="helpbtn" data-act="help" data-game="${S.room.game}" aria-label="Як грати">?</button><span class="gamechip">${esc(GAMES[S.room.game].short || GAMES[S.room.game].name)}</span></span>
     </div>`;
   }
 
@@ -396,7 +399,7 @@
   function renderGame() {
     $app.className = '';
     const game = S.room.game;
-    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, nardy: renderNardy };
+    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, nardy: renderNardy, dice: renderDice };
     const st = status();
     const sameRoom = lastRoomId === S.room.id;
     const fresh = sameRoom && !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
@@ -430,6 +433,7 @@
       if ((game === 'chess' || game === 'checkers') && fresh) animatePieces(before.pieces);
       if (game === 'battleship' && fresh) bsShotFx();
       if (game === 'nardy' && fresh) nardyFx();
+      if (game === 'dice' && fresh) diceFx();
       if (game === 'rps' && fresh) rpsReveal();
     }
     if (ui.endedNow) setTimeout(endFx, Math.max(0, holdLeft) + 150);
@@ -481,7 +485,7 @@
 
   // Скільки тримати результат прихованим — до кінця фінальної анімації кожної гри (мс).
   // Здача й нічия за згодою — без анімації, показуємо одразу.
-  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, nardy: 700 };
+  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, nardy: 700, dice: 900 };
   function holdFor(game) {
     const g = S.g, pg = prev.g;
     if (ui.endedNow) return S.room.end && (S.room.end.by === 'resign' || S.room.end.by === 'agreed') ? 0 : END_HOLD[game] || 800;
@@ -754,6 +758,19 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
+      case 'dice': {
+        const lr = g.lastRound, rName = r => g.names[r].toLowerCase();
+        let pre = '';
+        if (lr && lr.round === g.round - 1 && !g.hands[0] && !g.hands[1] && !g.rolls) {
+          pre = lr.w === 'draw' ? `Раунд ${lr.round}: нічия. ` : lr.w === S.me ? `Раунд ${lr.round} твій: ${rName(lr.ranks[S.me])} проти «${rName(lr.ranks[1 - S.me])}». ` : `Раунд ${lr.round} у ${n}: ${rName(lr.ranks[1 - S.me])} проти «${rName(lr.ranks[S.me])}». `;
+        }
+        const sc = `Раунди ${g.wins[S.me]} : ${g.wins[1 - S.me]}, граємо до ${g.to}.`;
+        if (mine) {
+          if (!g.rolls) return { title: 'Твій кидок', mine: true, hint: pre || sc };
+          return { title: `Кидків лишилось: ${3 - g.rolls}`, mine: true, hint: 'Тапни ті, що залишаєш, і кидай решту.' };
+        }
+        return { ...T, title: `Кидає ${n}`, hint: pre || sc };
+      }
       case 'nardy': {
         const dice = g.dice ? (g.dice[0] === g.dice[1] ? `дубль ${g.dice[0]}` : `${g.dice[0]} і ${g.dice[1]}`) : '';
         if (mine) return { title: `Твій хід: ${dice}`, mine: true, hint: ui.ndSel !== null && ui.ndSel !== undefined ? 'Тапни підсвічену лунку — шашка піде туди.' : 'Тапни свою шашку, яка світиться.' };
@@ -789,6 +806,7 @@
     return `<div class="actions">
       ${game === 'durak' ? durakButtons() : ''}
       ${game === 'battleship' ? bsButtons() : ''}
+      ${game === 'dice' ? dpButtons() : ''}
       <span class="sp"></span>
       ${canDraw && S.room.drawOffer !== S.me && opp() ? '<button class="btn ghost" data-act="draw-offer">Нічия?</button>' : ''}
       ${opp() ? `<button class="btn ghost" data-act="resign">${ui.resignArm > Date.now() ? 'Точно здатися?' : 'Здатися'}</button>` : ''}
@@ -810,6 +828,7 @@
     else if (game === 'dots') why = `Квадратів: ${g.score[S.me]} у тебе, ${g.score[1 - S.me]} у ${n}.`;
     else if (game === 'rps') why = `Рахунок ${g.wins[S.me]} : ${g.wins[1 - S.me]}.`;
     else if (game === 'battleship') why = w === S.me ? 'Весь флот суперника на дні.' : 'Твій флот на дні.';
+    else if (game === 'dice') { const lr = S.g.lastRound; why = `Раунди ${S.g.wins[S.me]} : ${S.g.wins[1 - S.me]}.` + (lr && lr.w !== 'draw' ? ` Останній: ${S.g.names[lr.ranks[lr.w]].toLowerCase()} проти «${S.g.names[lr.ranks[1 - lr.w]].toLowerCase()}».` : ''); }
     else if (game === 'nardy') { const o = S.g.off[1 - w]; why = (w === S.me ? 'Ти першим вивів усі 15 шашок.' : 'Суперник першим вивів усі 15 шашок.') + (o ? '' : ' Марс: у програвшого жодної виведеної.'); }
     else if (game === 'durak' && w === 'draw') why = 'Обидва скинули карти одночасно.';
     const mine = r.rematch[S.me], theirs = r.rematch[1 - S.me];
@@ -1211,6 +1230,71 @@
     return `<div class="tray reversi"><div class="board">${html}</div></div>`;
   }
 
+  // ---------- Покер на кістках ----------
+  const dpKey = () => { const g = S.g; return `${S.room.id}:${g.round}:${g.turn}:${g.rolls}`; };
+  function dpHold() {
+    const g = S.g;
+    if (!ui.dpHold || ui.dpHold.key !== dpKey()) ui.dpHold = { key: dpKey(), v: (g.held || []).map(Boolean) };
+    return ui.dpHold.v;
+  }
+  function dpButtons() {
+    const g = S.g;
+    if (!myTurn() || isOver() || !opp()) return '';
+    const left = 3 - g.rolls;
+    return `<button class="btn go" data-act="dp-roll">${g.rolls ? `Кинути ще (${left})` : 'Кинути кубики'}</button>${g.rolls ? '<button class="btn" data-act="dp-stand">Досить</button>' : ''}`;
+  }
+  function renderDice() {
+    const g = S.g, me = S.me, op = 1 - me, mine = myTurn() && !isOver();
+    const lr = g.lastRound;
+    const fresh = prev.g && prev.g !== g && fresh_(prev.g.last, g.last);
+    const rolledNow = fresh && g.last && g.last.type === 'roll';
+    // що показати для кожного: поточні кубики (якщо кидає), готова рука цього раунду або рука з минулого раунду
+    const showFor = seat => {
+      if (g.turn === seat && g.rolls) return { d: g.dice, live: true };
+      if (g.hands[seat]) return { d: g.hands[seat] };
+      if (lr && lr.round === g.round - 1 && !g.hands[0] && !g.hands[1] && !(g.turn === seat && g.rolls)) return { d: lr.hands[seat], past: true };
+      return null;
+    };
+    const rollCls = (seat, i, d) => {
+      // свіжий кидок: крутяться ті, що не були залишені; останній (третій) кидок теж
+      if (!rolledNow || g.last.seat !== seat) return '';
+      return g.last.held && g.last.held[i] ? '' : 'roll';
+    };
+    const name = (d) => d && d.every(Boolean) ? g.names[dpScore(d)] : '';
+    const row = (seat, big) => {
+      const x = showFor(seat), hold = seat === me && mine && g.rolls ? dpHold() : null;
+      const won = lr && lr.round === g.round - 1 && x && x.past && lr.w === seat;
+      const dice = Array.from({ length: 5 }, (_, i) => {
+        const v = x ? x.d[i] : 0;
+        const face = v ? dieHtml(v, `${big ? 'big' : ''} ${rollCls(seat, i)} ${hold && hold[i] ? 'held' : ''} ${x && x.past ? 'past' : ''}`) : `<span class="die blank ${big ? 'big' : ''}"></span>`;
+        return hold ? `<button class="dp-die ${hold[i] ? 'held' : ''}" data-act="dp-hold" data-i="${i}" aria-pressed="${hold[i]}" aria-label="Кубик ${v}${hold[i] ? ', залишаю' : ''}">${face}<em>залишаю</em></button>` : `<span class="dp-die">${face}</span>`;
+      }).join('');
+      return `<div class="dp-row ${seat === me ? 'me' : 'op'} ${g.turn === seat && !isOver() ? 'active' : ''} ${won ? 'won' : ''}">
+        <div class="dp-dice">${dice}</div>
+        <div class="dp-name">${x ? esc(name(x.d)) : g.turn === seat ? 'кидає…' : g.hands[seat] ? '' : 'ще не кидав'}</div></div>`;
+    };
+    const pips = seat => Array.from({ length: g.to }, (_, i) => `<i class="${i < g.wins[seat] ? 'on' : ''}"></i>`).join('');
+    return `<div class="dp">
+      <div class="dp-head"><span class="dp-w op">${pips(op)}</span><b>Раунд ${g.round}</b><span class="dp-w me">${pips(me)}</span></div>
+      <div class="dp-lbl">${esc(oppName())}</div>${row(op, false)}
+      <div class="dp-lbl">Ти</div>${row(me, true)}
+    </div>`;
+  }
+  // клієнтська копія оцінки руки — лише для назви комбінації
+  function dpScore(d) {
+    const cnt = Array(7).fill(0); d.forEach(v => cnt[v]++);
+    const shape = [1, 2, 3, 4, 5, 6].map(v => cnt[v]).filter(Boolean).sort((a, b) => b - a).join('');
+    const s = d.slice().sort((a, b) => a - b).join('');
+    return shape === '5' ? 8 : shape === '41' ? 7 : shape === '32' ? 6 : s === '23456' ? 5 : s === '12345' ? 4 : shape === '311' ? 3 : shape === '221' ? 2 : shape === '2111' ? 1 : 0;
+  }
+  function diceFx() {
+    const g = S.g, lr = g.lastRound;
+    if (!prev.g || !lr || !fresh_(prev.g.lastRound, lr) || isOver()) return;
+    haptic('notificationOccurred', lr.w === S.me ? 'success' : lr.w === 'draw' ? 'warning' : 'error');
+    const row = $app.querySelector(`.dp-row.${lr.w === S.me ? 'me' : 'op'}`);
+    if (lr.w !== 'draw' && row) row.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.05)' }, { transform: 'scale(1)' }], { duration: 500, delay: 550, easing: 'cubic-bezier(.34,1.56,.64,1)' });
+  }
+
   // ---------- Нарди ----------
   // Кожен бачить дошку «від себе»: голова вгорі праворуч, далі шашки йдуть верхнім рядом ліворуч,
   // нижнім праворуч — у дім (нижній правий кут), а звідти в лоток збоку.
@@ -1218,7 +1302,7 @@
   const ndOwn = (seat, abs) => (seat === 0 ? abs : (abs + 12) % 24);
   const ndCol = p => { const i = p < 12 ? 11 - p : p - 12; return i < 6 ? i + 1 : i + 2; }; // колонка сітки (між половинами — бар)
   const PIPS = { 1: [5], 2: [1, 9], 3: [1, 5, 9], 4: [1, 3, 7, 9], 5: [1, 3, 5, 7, 9], 6: [1, 3, 4, 6, 7, 9] };
-  const dieHtml = (v, cls = '') => `<span class="die ${cls}" aria-label="${v}">${Array.from({ length: 9 }, (_, i) => `<i class="${PIPS[v].includes(i + 1) ? 'on' : ''}"></i>`).join('')}</span>`;
+  const dieHtml = (v, cls = '') => `<span class="die ${cls}" aria-label="${v}">${Array.from({ length: 9 }, (_, i) => `<i class="${(PIPS[v] || []).includes(i + 1) ? 'on' : ''}"></i>`).join('')}</span>`;
   function renderNardy() {
     const g = S.g, me = S.me, op = 1 - me, mine = myTurn() && !isOver();
     if (!mine) ui.ndSel = null;
@@ -2310,6 +2394,15 @@
         'Перший, хто збере 5 своїх підряд — по горизонталі, вертикалі чи діагоналі, — виграв.',
         'Стеж за відкритими трійками й четвірками суперника: їх треба закривати одразу.',
       ] },
+    dice: {
+      fig: `<div class="fig-nardy">${[3, 3, 3, 5, 5].map(v => dieHtml(v)).join('')}</div>`,
+      rules: [
+        'У кожного п’ять кубиків. У свій хід кидаєш до трьох разів.',
+        'Після кидка тапни кубики, які хочеш залишити, — решту кинеш знову. Задоволений — тисни «Досить».',
+        'Комбінації від старшої: покер (5 однакових), каре (4), фул-хаус (3 + 2), великий стріт (2–6), малий стріт (1–5), трійка, дві пари, пара.',
+        'Однакові комбінації порівнюють за номіналом: пара шісток старша за пару п’ятірок.',
+        'Обидва зіграли — у кого старша, той бере раунд. Хто першим виграв 3 раунди — переміг.',
+      ] },
     nardy: {
       fig: `<div class="fig-nardy">${dieHtml(6)}${dieHtml(3)}</div>`,
       rules: [
@@ -2482,6 +2575,9 @@
       case 'dot': if (myTurn()) { instant(d, el); mv({ k: d.k, r: +d.r, c: +d.c }); } break;
       case 'rps': if (!S.g.mine && !isOver()) { instant(d, el); mv({ pick: d.p }, 'medium'); } break;
       case 'nd': nardyTap(+d.p); break;
+      case 'dp-hold': { if (!myTurn() || !S.g.rolls) break; const h = dpHold(); h[+d.i] = !h[+d.i]; haptic('selectionChanged'); el.classList.toggle('held', h[+d.i]); el.setAttribute('aria-pressed', h[+d.i]); el.querySelector('.die')?.classList.toggle('held', h[+d.i]); break; }
+      case 'dp-roll': { if (!myTurn()) break; const h = S.g.rolls ? dpHold() : [false, false, false, false, false]; if (S.g.rolls && h.every(Boolean)) { toast('Залишив усі — тисни «Досить»'); break; } $app.querySelectorAll('.dp-row.me .dp-die').forEach((b, i) => { if (!h[i]) b.querySelector('.die')?.animate([{ transform: 'none' }, { transform: 'translateY(-14px) rotate(-90deg) scale(.9)' }], { duration: 200, fill: 'forwards' }); }); mv({ type: 'roll', hold: h }, 'medium'); break; }
+      case 'dp-stand': if (myTurn()) mv({ type: 'stand' }, 'medium'); break;
       case 'nd-off': nardyTap('off'); break;
       case 'wpn': { if (!myTurn()) break; ui.bsW = d.w === 'shot' || ui.bsW === d.w ? null : d.w; haptic('selectionChanged'); render(); break; }
       case 'fire': if (myTurn() && Date.now() - suppressClick > 400) fire(+d.r, +d.c); break;

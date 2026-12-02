@@ -369,6 +369,24 @@ function nardy(s, seat, G, noise = 0) {
   return { type: 'move', from: choice.from, die: choice.die };
 }
 
+// ---------- Покер на кістках ----------
+function dicePoker(s, seat, G) {
+  if (!s.rolls) return { type: 'roll' };
+  const sc = G.score(s.dice), opp = s.hands[1 - seat];
+  if (opp && G.cmp(sc, G.score(opp)) > 0) return { type: 'stand' }; // уже б'ємо суперника — не ризикуємо
+  if (sc[0] >= 4) return { type: 'stand' };
+  const cnt = Array(7).fill(0); s.dice.forEach(v => cnt[v]++);
+  let hold = s.dice.map(v => cnt[v] >= 2);
+  // нема навіть пари, але є чотири підряд — тягнемо на стріт
+  if (!hold.some(Boolean)) {
+    for (const run of [[2, 3, 4, 5], [3, 4, 5, 6], [1, 2, 3, 4]]) {
+      if (run.every(v => cnt[v])) { const used = new Set(); hold = s.dice.map(v => run.includes(v) && !used.has(v) && used.add(v)); break; }
+    }
+  }
+  if (hold.every(Boolean)) return { type: 'stand' };
+  return { type: 'roll', hold };
+}
+
 // ---------- Вибір ходу ----------
 // Складність: easy — часто ходить навмання і думає неглибоко; normal — іноді помиляється; hard — на повну
 const LEVEL = {
@@ -397,6 +415,7 @@ function decide(game, s, seat, G, level = 'normal') {
     case 'battleship': return battleship(s, seat);
     case 'durak': return durak(s, seat);
     case 'nardy': return nardy(s, seat, G, L.nrNoise);
+    case 'dice': return dicePoker(s, seat, G);
   }
   return null;
 }
