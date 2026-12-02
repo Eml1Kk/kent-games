@@ -929,3 +929,10 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .dp .die.blank { background: rgba(255, 241, 214, .14); border-style: dashed; border-color: rgba(255, 241, 214, .4); box-shadow: none; }
 .dp-name { min-height: 20px; margin-top: 6px; text-align: center; font: 700 14px/1.3 var(--display); color: var(--cream); }
 .dp-row.op .die { background: #CFC2E8; }
+
+/* ---------- Аерохокей ---------- */
+.ah-wrap { display: flex; justify-content: center; }
+canvas.ah { display: block; touch-action: none; user-select: none; -webkit-user-select: none; border: 3px solid var(--ink); border-radius: 20px; box-shadow: 0 6px 0 var(--ink), inset 0 0 0 4px #4FA3FF; background: #EAF5FF; cursor: grab; }
+.ah-fig { width: 60px; height: 96px; border-radius: 12px; border: 3px solid var(--ink); background: linear-gradient(transparent 48%, #4FA3FF 48% 52%, transparent 52%), #EAF5FF; position: relative; }
+.ah-fig::before { content: ''; position: absolute; left: 50%; bottom: 14px; width: 22px; height: 22px; margin-left: -11px; border-radius: 50%; background: var(--sun); border: 3px solid var(--ink); }
+.ah-fig::after { content: ''; position: absolute; left: 34px; top: 28px; width: 10px; height: 10px; border-radius: 50%; background: var(--ink); }

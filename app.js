@@ -79,6 +79,9 @@
         <g transform="rotate(14 46 70)"><rect x="36" y="58" width="22" height="22" rx="5" fill="${CR}"/><circle cx="42" cy="64" r="2" fill="${K}" stroke="none"/><circle cx="52" cy="74" r="2" fill="${K}" stroke="none"/><circle cx="52" cy="64" r="2" fill="${K}" stroke="none"/><circle cx="42" cy="74" r="2" fill="${K}" stroke="none"/></g>`, '0 0 140 110') },
     dice: { name: 'Покер на кістках', short: 'Кістки', desc: 'Три кидки, старша комбінація', color: 'var(--gum)', wide: true,
       art: A(`${[[14, 40, -10], [40, 30, 6], [66, 42, -4], [92, 30, 12], [116, 44, -14]].map(([x, y, r], i) => `<g transform="rotate(${r} ${x + 11} ${y + 11})"><rect x="${x}" y="${y}" width="22" height="22" rx="5" fill="${i === 4 ? '#FFC83D' : CR}"/>${(i < 3 ? [[x + 6, y + 6], [x + 16, y + 16], [x + 11, y + 11]] : [[x + 6, y + 6], [x + 16, y + 16], [x + 6, y + 16], [x + 16, y + 6]]).map(([a, b]) => `<circle cx="${a}" cy="${b}" r="2" fill="${K}" stroke="none"/>`).join('')}</g>`).join('')}<path d="M20 86h100" stroke-width="3" opacity=".35"/>`, '0 0 140 110') },
+    airhockey: { name: 'Аерохокей', desc: 'Наживо, до 7 голів', color: 'var(--sky)', wide: true,
+      art: A(`<rect x="14" y="10" width="112" height="90" rx="16" fill="#E9F4FF"/><path d="M14 55h112" stroke-width="2.5" stroke="#4FA3FF"/><circle cx="70" cy="55" r="14" stroke="#4FA3FF" stroke-width="2.5"/><path d="M52 10h36M52 100h36" stroke-width="6"/>
+        <circle cx="46" cy="78" r="13" fill="#FFC83D"/><circle cx="46" cy="78" r="5" fill="#FFF1D6"/><circle cx="96" cy="30" r="13" fill="#B69CFF"/><circle cx="96" cy="30" r="5" fill="#FFF1D6"/><circle cx="72" cy="62" r="7" fill="${K}"/><path d="M58 70l-8 6M60 66l-10 3" stroke-width="2" opacity=".5"/>`, '0 0 140 110') },
     battleship: { name: 'Морський бій', desc: 'Влучив — стріляєш ще', color: 'var(--sky)',
       art: A(`<path d="M12 46h56l-8 14H22z" fill="${CR}"/><path d="M26 46V34h20v12M34 34v-8h8" fill="${CR}"/><path d="M50 30l12 6-12 6" fill="#FF5B4F"/><path d="M8 68c6-4 10-4 16 0s10 4 16 0 10-4 16 0 10 4 16 0"/>`) },
     chess: { name: 'Шахи', desc: 'Повні правила', color: 'var(--lilac)',
@@ -146,6 +149,7 @@
       setUrl(m.room.id);
       renderSoon();
     }
+    else if (m.t === 'ah') ahFrame(m.f);
     else if (m.t === 'error') { toast(m.text); haptic('notificationOccurred', 'error'); if (S.screen === 'home') { $app.classList.remove('leaving'); $app.querySelector('.picked')?.classList.remove('picked'); } else render(); }
     else if (m.t === 'gone') { toast('Такої кімнати вже нема. Створи нову.'); ui.exiting = false; goHome(true); }
   }
@@ -399,7 +403,7 @@
   function renderGame() {
     $app.className = '';
     const game = S.room.game;
-    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, nardy: renderNardy, dice: renderDice };
+    const R = { ttt: renderTTT, chess: renderChess, checkers: renderCheckers, durak: renderDurak, battleship: renderBattleship, connect4: renderC4, reversi: renderReversi, dots: renderDots, rps: renderRPS, gomoku: renderGomoku, nardy: renderNardy, dice: renderDice, airhockey: renderAirHockey };
     const st = status();
     const sameRoom = lastRoomId === S.room.id;
     const fresh = sameRoom && !!prev.g && prev.g !== S.g; // це новий стан із сервера, а не локальне перемальовування
@@ -485,7 +489,7 @@
 
   // Скільки тримати результат прихованим — до кінця фінальної анімації кожної гри (мс).
   // Здача й нічия за згодою — без анімації, показуємо одразу.
-  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, nardy: 700, dice: 900 };
+  const END_HOLD = { rps: 1750, ttt: 1000, connect4: 1250, gomoku: 1350, chess: 1250, checkers: 900, reversi: 1100, dots: 800, battleship: 1500, durak: 900, nardy: 700, dice: 900, airhockey: 700 };
   function holdFor(game) {
     const g = S.g, pg = prev.g;
     if (ui.endedNow) return S.room.end && (S.room.end.by === 'resign' || S.room.end.by === 'agreed') ? 0 : END_HOLD[game] || 800;
@@ -758,6 +762,11 @@
       }
       case 'dots': return { ...T, hint: `Квадратів: ти ${g.score[S.me]}, ${n} ${g.score[1 - S.me]}` };
       case 'connect4': return { ...T, hint: mine ? 'Тицяй на стовпчик.' : '' };
+      case 'airhockey': {
+        const my = g.score[S.me], th = g.score[1 - S.me], o = opp();
+        const away = o && !o.bot && !o.online;
+        return { title: `Голи ${my} : ${th}`, mine: true, hint: away ? `${n} вийшов — гра на паузі.` : `До ${g.to} голів. Тягни биту пальцем.` };
+      }
       case 'dice': {
         const lr = g.lastRound, rName = r => g.names[r].toLowerCase();
         let pre = '';
@@ -1229,6 +1238,107 @@
     }
     return `<div class="tray reversi"><div class="board">${html}</div></div>`;
   }
+
+  // ---------- Аерохокей ----------
+  // Сервер шле кадри ~30 разів/с; малюємо з невеликою затримкою і плавно між двома кадрами.
+  // Свою биту малюємо одразу під пальцем — так немає відчуття «гуми».
+  const AH = { frames: [], target: null, lastSend: 0, raf: 0, flash: 0, flashBy: -1, hitT: 0 };
+  function ahFrame(fr) {
+    if (!S.room || S.room.game !== 'airhockey') return;
+    AH.frames.push({ t: performance.now(), f: fr });
+    if (AH.frames.length > 4) AH.frames.shift();
+    for (const e of fr.e || []) {
+      if (e[0] === 'hit' && e[1] === S.me) { haptic('impactOccurred', e[2] > 0.5 ? 'medium' : 'light'); sfx.play('card'); AH.hitT = performance.now(); }
+      if (e[0] === 'goal') { AH.flash = performance.now(); AH.flashBy = e[1]; haptic('notificationOccurred', e[1] === S.me ? 'success' : 'error'); sfx.play && sfx.play(e[1] === S.me ? 'win' : 'turn'); }
+    }
+    if (!AH.raf) AH.raf = requestAnimationFrame(ahDraw);
+  }
+  // таблиця ↔ екран: другий гравець бачить стіл перевернутим, свої ворота завжди внизу
+  const ahFlip = (x, y, g) => (S.me === 1 ? [g.W - x, g.H - y] : [x, y]);
+  function renderAirHockey() {
+    const g = S.g;
+    if (!AH.frames.length) AH.frames.push({ t: performance.now(), f: { p: g.p, m: g.m, ph: g.ph, u: g.u } });
+    if (!AH.raf) AH.raf = requestAnimationFrame(ahDraw);
+    return `<div class="ah-wrap"><canvas class="ah" aria-label="Стіл для аерохокею: тягни биту пальцем"></canvas></div>`;
+  }
+  function ahSize(cv) {
+    const g = S.g, wrap = cv.parentElement;
+    const maxW = wrap.clientWidth, maxH = Math.max(320, innerHeight - wrap.getBoundingClientRect().top - 90);
+    const w = Math.floor(Math.min(maxW, maxH / (g.H / g.W))), h = Math.floor(w * g.H / g.W), dpr = Math.min(2, devicePixelRatio || 1);
+    if (cv.width !== w * dpr) { cv.width = w * dpr; cv.height = h * dpr; cv.style.width = w + 'px'; cv.style.height = h + 'px'; }
+    return { w, h, dpr };
+  }
+  function ahState() {
+    // інтерполяція між двома останніми кадрами з затримкою ~45 мс
+    const fs_ = AH.frames, now = performance.now() - 45;
+    if (fs_.length < 2) return fs_[0] && fs_[0].f;
+    let a = fs_[0], b = fs_[1];
+    for (let i = 0; i < fs_.length - 1; i++) if (fs_[i + 1].t >= now) { a = fs_[i]; b = fs_[i + 1]; break; } else { a = fs_[i]; b = fs_[i + 1]; }
+    const k = Math.max(0, Math.min(1.25, (now - a.t) / Math.max(1, b.t - a.t)));
+    const L = (u, v) => u + (v - u) * k;
+    return { p: [L(a.f.p[0], b.f.p[0]), L(a.f.p[1], b.f.p[1])], m: [0, 1].map(i => [L(a.f.m[i][0], b.f.m[i][0]), L(a.f.m[i][1], b.f.m[i][1])]), ph: b.f.ph, u: b.f.u };
+  }
+  function ahDraw() {
+    AH.raf = 0;
+    if (!S.room || S.room.game !== 'airhockey' || !S.g) { AH.frames = []; AH.target = null; return; }
+    const cv = $app.querySelector('canvas.ah');
+    if (!cv) { AH.raf = requestAnimationFrame(ahDraw); return; }
+    const g = S.g, { w, h, dpr } = ahSize(cv), ctx = cv.getContext('2d'), st = ahState();
+    if (!st) { AH.raf = requestAnimationFrame(ahDraw); return; }
+    const sc = w / g.W, X = v => v * sc;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    // лід
+    ctx.fillStyle = '#EAF5FF'; ctx.fillRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(79,163,255,.55)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(0, h / 2); ctx.lineTo(w, h / 2); ctx.stroke();
+    ctx.beginPath(); ctx.arc(w / 2, h / 2, X(0.14), 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,91,79,.45)';
+    for (const y of [0, h]) { ctx.beginPath(); ctx.arc(w / 2, y, X(g.GOAL + 0.05), 0, Math.PI * 2); ctx.stroke(); }
+    // рахунок на льоду
+    ctx.fillStyle = 'rgba(15,8,40,.08)'; ctx.font = `800 ${Math.round(w * 0.2)}px Unbounded, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(g.score[1 - S.me], w / 2, h * 0.27); ctx.fillText(g.score[S.me], w / 2, h * 0.73);
+    // ворота
+    ctx.fillStyle = '#0F0828';
+    ctx.fillRect(w / 2 - X(g.GOAL), 0, X(g.GOAL * 2), 7); ctx.fillRect(w / 2 - X(g.GOAL), h - 7, X(g.GOAL * 2), 7);
+    // спалах після гола
+    const fa = (performance.now() - AH.flash) / 700;
+    if (fa < 1) { ctx.fillStyle = AH.flashBy === S.me ? `rgba(52,217,166,${0.45 * (1 - fa)})` : `rgba(255,91,79,${0.45 * (1 - fa)})`; ctx.fillRect(0, AH.flashBy === S.me ? 0 : h / 2, w, h / 2); }
+    // шайба
+    const [px, py] = ahFlip(st.p[0], st.p[1], g);
+    ctx.fillStyle = 'rgba(15,8,40,.18)'; ctx.beginPath(); ctx.arc(X(px) + 2, X(py) + 3, X(g.PR), 0, 7); ctx.fill();
+    ctx.fillStyle = '#0F0828'; ctx.beginPath(); ctx.arc(X(px), X(py), X(g.PR), 0, 7); ctx.fill();
+    ctx.strokeStyle = '#FFC83D'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(px), X(py), X(g.PR) * 0.55, 0, 7); ctx.stroke();
+    // бити: своя — під пальцем
+    for (const seat of [1 - S.me, S.me]) {
+      let [mx, my] = ahFlip(st.m[seat][0], st.m[seat][1], g);
+      if (seat === S.me && AH.target) [mx, my] = AH.target.view;
+      const col = seat === S.me ? '#FFC83D' : '#B69CFF', r = X(g.MR);
+      ctx.fillStyle = 'rgba(15,8,40,.2)'; ctx.beginPath(); ctx.arc(X(mx) + 2, X(my) + 4, r, 0, 7); ctx.fill();
+      ctx.fillStyle = col; ctx.strokeStyle = '#0F0828'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(mx), X(my), r, 0, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#FFF1D6'; ctx.beginPath(); ctx.arc(X(mx), X(my), r * 0.42, 0, 7); ctx.fill(); ctx.stroke();
+    }
+    // відлік перед вкиданням
+    if (st.ph === 'count' && !isOver()) {
+      ctx.fillStyle = 'rgba(15,8,40,.75)'; ctx.font = `800 ${Math.round(w * 0.16)}px Unbounded, sans-serif`;
+      ctx.fillText(Math.max(1, Math.ceil(st.u)), w / 2, h / 2);
+    }
+    AH.raf = requestAnimationFrame(ahDraw);
+  }
+  function ahInput(e) {
+    const cv = e.target.closest && e.target.closest('canvas.ah');
+    if (!cv || isOver()) return;
+    const g = S.g, r = cv.getBoundingClientRect(), sc = r.width / g.W;
+    let vx = (e.clientX - r.left) / sc, vy = (e.clientY - r.top) / sc;
+    // свою биту тримаємо в нижній половині (на екрані)
+    vx = Math.max(g.MR, Math.min(g.W - g.MR, vx)); vy = Math.max(g.H / 2 + g.MR * 0.6, Math.min(g.H - g.MR, vy - 0.03));
+    AH.target = { view: [vx, vy] };
+    const [tx, ty] = ahFlip(vx, vy, g);
+    const now = performance.now();
+    if (now - AH.lastSend > 22) { AH.lastSend = now; send({ t: 'ah', x: Math.round(tx * 1000) / 1000, y: Math.round(ty * 1000) / 1000 }); }
+  }
+  $app.addEventListener('pointerdown', e => { if (e.target.closest('canvas.ah')) { e.preventDefault(); ahInput(e); } });
+  $app.addEventListener('pointermove', e => { if (e.target.closest('canvas.ah') && (e.buttons || e.pointerType === 'touch')) ahInput(e); }, { passive: true });
+  addEventListener('pointerup', () => { if (AH.target) { const t = AH.target; setTimeout(() => { if (AH.target === t) AH.target = null; }, 120); } });
 
   // ---------- Покер на кістках ----------
   const dpKey = () => { const g = S.g; return `${S.room.id}:${g.round}:${g.turn}:${g.rolls}`; };
@@ -2393,6 +2503,15 @@
         'По черзі ставите камінці на поле 15×15.',
         'Перший, хто збере 5 своїх підряд — по горизонталі, вертикалі чи діагоналі, — виграв.',
         'Стеж за відкритими трійками й четвірками суперника: їх треба закривати одразу.',
+      ] },
+    airhockey: {
+      fig: `<div class="fig-nardy"><span class="ah-fig"></span></div>`,
+      rules: [
+        'Гра наживо: обидва водять своїми битами одночасно.',
+        'Тягни биту пальцем по своїй (нижній) половині столу. Через центральну лінію заходити не можна.',
+        'Відбивай шайбу у ворота суперника вгорі й захищай свої внизу. Сильніше махнеш — швидше полетить.',
+        'Пропустив — шайба повертається до тебе, через секунду гра триває. Хто перший забив 7 — виграв.',
+        'Якщо хтось вийшов із гри, стіл стає на паузу, поки він не повернеться.',
       ] },
     dice: {
       fig: `<div class="fig-nardy">${[3, 3, 3, 5, 5].map(v => dieHtml(v)).join('')}</div>`,

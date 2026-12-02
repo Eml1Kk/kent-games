@@ -20,6 +20,7 @@ const GAMES = {
   gomoku: require('./game-gomoku'),
   nardy: require('./game-nardy'),
   dice: require('./game-dice'),
+  airhockey: require('./game-airhockey'),
 };
 
 const PORT = process.env.PORT || 3000;
@@ -148,7 +149,7 @@ function broadcast(room) {
 // Якщо від гравця чекають ходу (чи він потрібен за столом), а його нема онлайн — через 25 с бот пише в Telegram.
 // Одне нагадування на одну відсутність: лічильник скидається, щойно гравець знову зайшов.
 let tgBot = null;
-const GAME_NAMES = { durak: 'Дурак', nardy: 'Нарди', dice: 'Покер на кістках', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
+const GAME_NAMES = { airhockey: 'Аерохокей', durak: 'Дурак', nardy: 'Нарди', dice: 'Покер на кістках', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
 const NUDGE_MS = +process.env.NUDGE_MS || 25000;
 // для локальної перевірки без Telegram: NUDGE_LOG=1 — нагадування пишуться в консоль, і для гостей теж
 const NUDGE_LOG = process.env.NUDGE_LOG === '1';
@@ -267,6 +268,9 @@ function handle(ws, msg) {
   const over = isOver(room);
   const atTable = !room.game || over; // можна обирати наступну гру
 
+  // аерохокей: куди тягне биту — без повної розсилки стану, фізика сама розішле кадр
+  if (msg.t === 'ah') { if (room.game === 'airhockey' && !over) GAMES.airhockey.aim(room.state, seat, +msg.x, +msg.y); return; }
+
   switch (msg.t) {
     // ---- стіл: вибір гри, формат вечора, маскот ----
     case 'pick': {
@@ -364,6 +368,34 @@ function handle(ws, msg) {
     }
   }
 }
+
+// ---------- Ігри в реальному часі (аерохокей) ----------
+// Один спільний цикл: ~60 кроків фізики на секунду, кадр гравцям — кожен другий крок (~30 разів/с).
+// Якщо хтось вийшов — стіл на паузі.
+let rtN = 0;
+setInterval(() => {
+  const now = Date.now();
+  rtN++;
+  for (const room of rooms.values()) {
+    if (room.game !== 'airhockey' || !room.state || isOver(room)) { room.rtLast = 0; continue; }
+    if (!room.seats[0] || !room.seats[1] || !online(room, 0) || !online(room, 1)) { room.rtLast = 0; continue; }
+    const G = GAMES.airhockey;
+    if (!room.rtLast) room.rtLast = now - 16;
+    const dt = Math.min(0.05, (now - room.rtLast) / 1000);
+    room.rtLast = now;
+    const bots = room.seats.map((st, i) => (st && st.bot ? { seat: i, level: room.level || 'normal' } : null)).filter(Boolean);
+    const r = G.tick(room.state, dt, bots);
+    if (r === 'goal' || r === 'over') {
+      if (r === 'over') room.end ||= { by: 'game' };
+      finishIfOver(room);
+      broadcast(room);
+    }
+    if (rtN % 2 === 0 || r) {
+      const msg = JSON.stringify({ t: 'ah', f: G.frame(room.state) });
+      for (const ws of sockets(room)) ws.send(msg);
+    }
+  }
+}, 16);
 
 // ---------- HTTP ----------
 const app = express();
