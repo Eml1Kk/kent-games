@@ -336,55 +336,25 @@ function durak(s, seat) {
   return { type: 'defend', card, target: i };
 }
 
-// ---------- Нарди ----------
-// Перебираємо всі послідовності на ці кубики й беремо ту, що дає найкращу позицію
-function nardyEval(st, seat, G) {
-  const opp = 1 - seat, c = st.c[seat];
-  let v = st.off[seat] * 40, pts = 0;
-  for (let p = 0; p < 24; p++) {
-    if (!c[p]) continue;
-    v += c[p] * p;
-    if (p > 0) {
-      pts++;
-      const q = G.ownOf(opp, G.absOf(seat, p));
-      for (let k = 0; k < q; k++) if (st.c[opp][k]) { v += 3; break; } // лунка заважає суперникові
-    }
-  }
-  return v + pts * 1.5 - (st.turns[seat] > 2 ? c[0] * 2 : 0);
-}
-function nardy(s, seat, G, noise = 0) {
-  const first = G.legalMoves(s, seat);
-  if (!first.length) return null;
-  const memo = new Map();
-  const best = st => {
-    const key = st.c[seat].join(',') + '|' + st.off[seat] + '|' + st.left.join('') + '|' + st.head;
-    if (memo.has(key)) return memo.get(key);
-    const ms = st.left.length ? G.legalMoves(st, seat) : [];
-    const v = ms.length ? Math.max(...ms.map(m => best(m.next))) : nardyEval(st, seat, G) + Math.random() * noise;
-    memo.set(key, v);
-    return v;
-  };
-  let top = -Infinity, choice = first[0];
-  for (const m of first) { const v = best(m.next); if (v > top) { top = v; choice = m; } }
-  return { type: 'move', from: choice.from, die: choice.die };
+// ---------- 21 ----------
+function twentyOne(s, seat, G, level) {
+  const t = G.total(s.hands[seat]);
+  const lim = { easy: 15, normal: 16, hard: 17 }[level] || 16;
+  // другий хід: суперник зупинився з багатьма картами — у нього, мабуть, багато очок, ризикуємо трохи більше
+  const extra = level === 'hard' && s.done[1 - seat] && s.hands[1 - seat].length >= 4 ? 1 : 0;
+  return { type: t < lim + extra ? 'hit' : 'stand' };
 }
 
-// ---------- Покер на кістках ----------
-function dicePoker(s, seat, G) {
-  if (!s.rolls) return { type: 'roll' };
-  const sc = G.score(s.dice), opp = s.hands[1 - seat];
-  if (opp && G.cmp(sc, G.score(opp)) > 0) return { type: 'stand' }; // уже б'ємо суперника — не ризикуємо
-  if (sc[0] >= 4) return { type: 'stand' };
-  const cnt = Array(7).fill(0); s.dice.forEach(v => cnt[v]++);
-  let hold = s.dice.map(v => cnt[v] >= 2);
-  // нема навіть пари, але є чотири підряд — тягнемо на стріт
-  if (!hold.some(Boolean)) {
-    for (const run of [[2, 3, 4, 5], [3, 4, 5, 6], [1, 2, 3, 4]]) {
-      if (run.every(v => cnt[v])) { const used = new Set(); hold = s.dice.map(v => run.includes(v) && !used.has(v) && used.add(v)); break; }
-    }
-  }
-  if (hold.every(Boolean)) return { type: 'stand' };
-  return { type: 'roll', hold };
+// ---------- Бики і корови ----------
+let ALL_CODES = null;
+function bulls(s, seat, G, level) {
+  if (s.phase === 'setup') return { type: 'secret', code: 'random' };
+  if (!ALL_CODES) { ALL_CODES = []; for (let n = 0; n < 10000; n++) { const c = String(n).padStart(4, '0'); if (G.okCode(c)) ALL_CODES.push(c); } }
+  const tried = new Set(s.guesses[seat].map(x => x.g));
+  const fresh = ALL_CODES.filter(c => !tried.has(c));
+  if (level === 'easy' && Math.random() < 0.45) return { type: 'guess', code: pick(fresh) };
+  const cand = fresh.filter(c => s.guesses[seat].every(x => { const [b, k] = G.grade(c, x.g); return b === x.b && k === x.k; }));
+  return { type: 'guess', code: pick(cand.length ? cand : fresh) };
 }
 
 // ---------- Вибір ходу ----------
@@ -414,8 +384,8 @@ function decide(game, s, seat, G, level = 'normal') {
     case 'dots': return dots(s, seat);
     case 'battleship': return battleship(s, seat);
     case 'durak': return durak(s, seat);
-    case 'nardy': return nardy(s, seat, G, L.nrNoise);
-    case 'dice': return dicePoker(s, seat, G);
+    case 'twentyone': return twentyOne(s, seat, G, level);
+    case 'bulls': return bulls(s, seat, G, level);
   }
   return null;
 }
@@ -449,7 +419,6 @@ function randomMove(game, s, seat, G) {
       for (let r = 0; r < 10; r++) for (let c = 0; c < 10; c++) if (!s.shots[seat][r][c]) out.push({ type: 'fire', r, c });
       return out.length ? pick(out) : null;
     }
-    case 'nardy': { const ms = G.legalMoves(s, seat); if (!ms.length) return null; const m = pick(ms); return { type: 'move', from: m.from, die: m.die }; }
     case 'durak': return null; // у дураку «навмання» легко зробити недозволений хід — лишаємо звичайну логіку
   }
   return null;

@@ -1,7 +1,7 @@
 // Аерохокей у реальному часі. Фізику рахує сервер (tick ~60 разів/с), клієнти лише шлють, куди тягнуть биту.
 // Стіл W×H, гравець 0 захищає нижні ворота (y = H), гравець 1 — верхні (y = 0). Гра до 7 голів.
 const W = 1, H = 1.6, PR = 0.042, MR = 0.068, GOAL = 0.23; // GOAL — половина ширини воріт
-const MAX_PUCK = 2.4, MAX_MALLET = 3.2, TO = 7;
+const MAX_PUCK = 2.1, MAX_MALLET = 9, TO = 7; // біта людини ледь не миттєво йде за пальцем — щоб збігалась із тим, що на екрані
 
 function create(firstSeat = 0) {
   const s = {
@@ -71,7 +71,21 @@ function step(s, dt) {
   const p = s.puck;
   p.x += p.vx * dt; p.y += p.vy * dt;
   const fr = Math.pow(0.72, dt); p.vx *= fr; p.vy *= fr;
-  // борти
+  // удар битою
+  for (const seat of [0, 1]) {
+    const m = s.mallets[seat];
+    const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy), R = PR + MR;
+    if (d >= R || d === 0) continue;
+    const nx = dx / d, ny = dy / d;
+    p.x = m.x + nx * R; p.y = m.y + ny * R;
+    const rvx = p.vx - m.vx, rvy = p.vy - m.vy, vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      p.vx -= 1.85 * vn * nx; p.vy -= 1.85 * vn * ny;
+      if (-vn > 0.15) s.events.push(['hit', seat, Math.min(1, -vn / 2)]);
+      if (s.bot && s.bot[seat]) s.bot[seat].cd = s.bot[seat].cdMax || 0.4;
+    }
+  }
+  // борти (після удару — щоб шайба, притиснута до борту, не тремтіла)
   if (p.x < PR) { p.x = PR; p.vx = Math.abs(p.vx) * 0.92; s.events.push(['wall']); }
   if (p.x > W - PR) { p.x = W - PR; p.vx = -Math.abs(p.vx) * 0.92; s.events.push(['wall']); }
   const inMouth = Math.abs(p.x - W / 2) < GOAL - PR * 0.3;
@@ -86,20 +100,6 @@ function step(s, dt) {
     }
     if (p.y < -PR) return goal(s, 0);
     if (p.y > H + PR) return goal(s, 1);
-  }
-  // удар битою
-  for (const seat of [0, 1]) {
-    const m = s.mallets[seat];
-    const dx = p.x - m.x, dy = p.y - m.y, d = Math.hypot(dx, dy), R = PR + MR;
-    if (d >= R || d === 0) continue;
-    const nx = dx / d, ny = dy / d;
-    p.x = m.x + nx * R; p.y = m.y + ny * R;
-    const rvx = p.vx - m.vx, rvy = p.vy - m.vy, vn = rvx * nx + rvy * ny;
-    if (vn < 0) {
-      p.vx -= 1.85 * vn * nx; p.vy -= 1.85 * vn * ny;
-      if (-vn > 0.15) s.events.push(['hit', seat, Math.min(1, -vn / 2)]);
-      if (s.bot && s.bot[seat]) s.bot[seat].cd = s.bot[seat].cdMax || 0.4;
-    }
   }
   const sp = Math.hypot(p.vx, p.vy);
   if (sp > MAX_PUCK) { p.vx *= MAX_PUCK / sp; p.vy *= MAX_PUCK / sp; }

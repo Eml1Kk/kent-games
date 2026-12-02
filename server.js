@@ -18,9 +18,9 @@ const GAMES = {
   dots: require('./game-dots'),
   rps: require('./game-rps'),
   gomoku: require('./game-gomoku'),
-  nardy: require('./game-nardy'),
-  dice: require('./game-dice'),
   airhockey: require('./game-airhockey'),
+  twentyone: require('./game-21'),
+  bulls: require('./game-bulls'),
 };
 
 const PORT = process.env.PORT || 3000;
@@ -149,7 +149,7 @@ function broadcast(room) {
 // Якщо від гравця чекають ходу (чи він потрібен за столом), а його нема онлайн — через 25 с бот пише в Telegram.
 // Одне нагадування на одну відсутність: лічильник скидається, щойно гравець знову зайшов.
 let tgBot = null;
-const GAME_NAMES = { airhockey: 'Аерохокей', durak: 'Дурак', nardy: 'Нарди', dice: 'Покер на кістках', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
+const GAME_NAMES = { airhockey: 'Аерохокей', twentyone: '21', bulls: 'Бики і корови', durak: 'Дурак', battleship: 'Морський бій', chess: 'Шахи', checkers: 'Шашки', connect4: '4 в ряд', reversi: 'Реверсі', dots: 'Крапки', rps: 'Камінь, ножиці, папір', gomoku: 'П’ять у ряд', ttt: 'Хрестики-нолики' };
 const NUDGE_MS = +process.env.NUDGE_MS || 25000;
 // для локальної перевірки без Telegram: NUDGE_LOG=1 — нагадування пишуться в консоль, і для гостей теж
 const NUDGE_LOG = process.env.NUDGE_LOG === '1';
@@ -433,6 +433,9 @@ store.loadAll().then(list => {
   for (const r of list) {
     if (!r || !r.id || rooms.has(r.id)) continue;
     r.series ||= { target: 0, mix: false, champion: null }; r.history ||= []; r.proposal ||= null; r.spin = null; r.gopts ||= {};
+    // гру прибрали з каталогу — повертаємо стіл до вибору гри
+    if (r.game && !GAMES[r.game]) { r.game = null; r.state = null; r.rematch = [false, false]; r.end = null; r.scored = false; r.drawOffer = null; }
+    if (r.proposal && !GAMES[r.proposal.game]) r.proposal = null;
     if (r.game && !GAMES[r.game]) toTable(r);
     rooms.set(r.id, r);
   }
